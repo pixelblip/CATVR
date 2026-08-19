@@ -1591,6 +1591,7 @@
       this.waveHist = [];
       this.waveCool = 0;
       this.wavePos = new THREE.Vector3();
+      this.awayTime = 0;
       this.eyePos = EYE_POS.clone();
       this.makeHearts();
       this.onPet = this.onPet.bind(this);
@@ -1792,7 +1793,7 @@
 
     comeToLap: function () {
       const cam = this.el.sceneEl.camera;
-      if (cam) {
+      if (this.el.sceneEl.is('vr-mode') && cam) {
         cam.updateMatrixWorld(true);
         cam.getWorldPosition(this.lapPos);
         cam.getWorldDirection(TMP_V1);
@@ -1803,6 +1804,8 @@
         this.lapPos.y = THREE.MathUtils.clamp(this.lapPos.y - 0.92, 0.32, 0.88);
         this.lapPos.x = THREE.MathUtils.clamp(this.lapPos.x, -3.2, 3.2);
         this.lapPos.z = THREE.MathUtils.clamp(this.lapPos.z, -3.0, 2.6);
+      } else {
+        this.lapPos.set(0, 0.5, -0.18);
       }
       this.calledToLap = true;
       this.trick = '';
@@ -1856,11 +1859,27 @@
       }
     },
 
+    maybeGoSit: function (dt) {
+      const heading = this.state === 'approach' || this.state === 'jump';
+      const onSeat = this.state === 'sit' || (this.state === 'trick' && !this.leftLap && this.pos.distanceTo(this.lapPos) < 0.3);
+      if (onSeat || heading) {
+        this.awayTime = 0;
+        return;
+      }
+      const toy = document.querySelector('#wand-toy');
+      if (toy && toy.components['wand-toy'] && toy.components['wand-toy'].held) return;
+      this.awayTime += dt;
+      if (this.awayTime >= 20) {
+        this.awayTime = 0;
+        this.comeToLap();
+      }
+    },
+
     soakPets: function (dt) {
       if (this.strokeHold < 0.3) return false;
-      if (this.state === 'jump' || this.state === 'jumpdown') return false;
+      if (this.state === 'approach' || this.state === 'jump' || this.state === 'jumpdown') return false;
       if (this.trick === 'climb' || this.trick === 'chase' || this.trick === 'zoom') return false;
-      if (this.calledToLap && (this.state === 'approach' || this.state === 'jump')) return false;
+      if (this.calledToLap) return false;
       if (this.trick === 'wand' && this._wandPhase === 'leap') return false;
       this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0.88, 5, dt);
       if (this.pos.y < 0.3) this.pos.y = 0;
@@ -1975,6 +1994,7 @@
       this.stateTime += dt;
       this.maybeChaseMouse();
       this.detectWave(dt);
+      this.maybeGoSit(dt);
       this.updateState(dt, t);
       this.poseBody(t);
       this.animateLife(dt, t);
@@ -1993,8 +2013,7 @@
         const z = -1.2 + Math.cos(t * 0.28) * 0.35;
         this.yaw = Math.atan2(x - this.pos.x, z - this.pos.z);
         this.pos.set(x, 0, z);
-        if (!this.leftLap && this.stateTime > 7) this.setState('approach');
-        else if (this.leftLap && this.stateTime > 3.5) this.pickTrick(false);
+        if (this.leftLap && this.stateTime > 3.5) this.pickTrick(false);
       } else if (this.state === 'approach') {
         this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0, 6, dt);
         this.gait = 'trot';
@@ -2014,8 +2033,8 @@
         if (u >= 1) {
           this.leftLap = false;
           this.calledToLap = false;
-          if (this.wantChase || this.mousePos()) this.startChase();
-          else this.setState('sit');
+          this.awayTime = 0;
+          this.setState('sit');
         }
       } else if (this.state === 'jumpdown') {
         const u = Math.min(1, this.stateTime / 0.55);
@@ -2048,11 +2067,9 @@
         this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 1, 5, dt);
         this.pos.lerp(this.lapPos, 1 - Math.exp(-8 * dt));
         this.yaw = THREE.MathUtils.damp(this.yaw, 0, 6, dt);
-        if (!this.petting && this.stateTime > 14) {
-          if (Math.random() < 0.55) this.pickTrick(true);
+        if (!this.petting && this.stateTime > 45) {
+          if (Math.random() < 0.4) this.pickTrick(true);
           else this.leaveLap(SPOTS.rug);
-        } else if (this.petting && this.stateTime > 8 && Math.random() < 0.003) {
-          this.pickTrick(true);
         }
       }
 
@@ -2105,7 +2122,7 @@
       if (this.trick === 'chase' && (this.state === 'trick' || this.state === 'jumpdown')) return;
       if (this.trick === 'wand' && this.state === 'trick') return;
       if (this.petting || this.strokeHold > 0.35) return;
-      if (this.calledToLap && (this.state === 'approach' || this.state === 'jump')) return;
+      if (this.calledToLap || this.state === 'sit' || this.state === 'approach') return;
       if (this.state === 'jump' || this.state === 'jumpdown') {
         this.wantChase = true;
         return;
