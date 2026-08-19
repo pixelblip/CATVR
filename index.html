@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+    <title>Lap Cat</title>
+    <link rel="icon" href="data:,">
+    <script src="https://aframe.io/releases/1.7.1/aframe.min.js"></script>
+    <script src="js/cat.js?v=life23"></script>
+    <style>
+      html, body { margin: 0; height: 100%; background: #d8c4a8; overflow: hidden; }
+      #hud {
+        position: fixed;
+        left: 20px;
+        bottom: 20px;
+        z-index: 10;
+        color: #fff6e8;
+        font: 15px/1.45 "Trebuchet MS", "Segoe UI", sans-serif;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+        pointer-events: none;
+        max-width: 24rem;
+        padding: 12px 16px 14px;
+        border-radius: 14px;
+        background: rgba(18, 12, 8, 0.78);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+      #hud h1 { margin: 0 0 6px; font-size: 22px; font-weight: 600; color: #ffe7b0; }
+      #hud p { margin: 0; opacity: 1; color: #fff6e8; }
+      #hud-actions { pointer-events: auto; margin-top: 10px; }
+      #play-wand {
+        appearance: none;
+        border: 0;
+        cursor: pointer;
+        font: 600 14px/1 "Trebuchet MS", "Segoe UI", sans-serif;
+        color: #2a1c10;
+        background: #e8a050;
+        padding: 8px 14px;
+        border-radius: 999px;
+      }
+      #play-wand:hover { background: #f0b56a; }
+      #credits {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        z-index: 10;
+        color: #f4efe0;
+        font: 11px/1.4 "Segoe UI", sans-serif;
+        text-align: right;
+        pointer-events: none;
+        background: rgba(18, 12, 8, 0.7);
+        padding: 6px 10px;
+        border-radius: 8px;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="hud">
+      <h1>Lap Cat</h1>
+      <p id="mood">Sit down, then rest your hands on her fur.</p>
+      <p id="view-name">View: Watching  ·  Space for next</p>
+      <p id="time-name">Time: Afternoon  ·  T to change</p>
+      <p>Desktop: Play, then wave the mouse. VR: pinch to hold the wand — let go and it drops flat. Wave your right hand to call her onto your lap. Left stick moves, right stick turns and goes up or down.</p>
+      <div id="hud-actions">
+        <button type="button" id="play-wand">Play with the wand</button>
+      </div>
+    </div>
+    <div id="credits">
+      British Shorthair-style grey, built for this scene
+    </div>
+
+    <a-scene
+      renderer="colorManagement: true; exposure: 1.32"
+      webxr="optionalFeatures: hand-tracking, local-floor, bounded-floor"
+      background="color: #87c4f0"
+      shadow="type: pcfsoft"
+      view-cycle="camera: #head"
+      day-cycle>
+
+      <a-entity id="ambient-light" light="type: ambient; color: #fff6ea; intensity: 0.55"></a-entity>
+      <a-entity id="hemi-light" light="type: hemisphere; color: #d7ecff; groundColor: #e8d2a8; intensity: 0.42"></a-entity>
+      <a-entity id="sun-light" light="type: directional; color: #fff3cc; intensity: 1.65; castShadow: true; shadowMapWidth: 2048; shadowMapHeight: 2048; shadowCameraNear: 0.5; shadowCameraLeft: -5.5; shadowCameraRight: 5.5; shadowCameraTop: 5.5; shadowCameraBottom: -5.5; shadowCameraFar: 22; shadowBias: -0.00035; shadowRadius: 2.5"
+                position="-2.2 5.1 -2.8"></a-entity>
+      <a-entity id="room-key" light="type: directional; color: #fff4d8; intensity: 0.42; castShadow: true; shadowMapWidth: 2048; shadowMapHeight: 2048; shadowCameraNear: 0.8; shadowCameraLeft: -4.6; shadowCameraRight: 4.6; shadowCameraTop: 4.6; shadowCameraBottom: -4.6; shadowCameraFar: 14; shadowBias: -0.0003; shadowRadius: 3"
+                position="1.1 5.4 1.35"></a-entity>
+      <a-entity id="lamp-light" light="type: point; color: #ffd27a; intensity: 0.55; distance: 4.2"
+                position="1.15 1.12 0.35"></a-entity>
+      <a-entity id="lamp-spot" light="type: spot; color: #ffd27a; intensity: 1.8; angle: 46; penumbra: 0.42; distance: 6.5; castShadow: true; shadowMapWidth: 1024; shadowMapHeight: 1024; shadowCameraNear: 0.2; shadowCameraFar: 6.2; shadowBias: -0.0003; shadowRadius: 2.5"
+                position="1.15 0.98 0.35" rotation="-42 -38 0"></a-entity>
+      <a-entity id="overhead-light" light="type: point; color: #fff6e4; intensity: 0.45; distance: 7.5"
+                position="0 2.95 -0.35"></a-entity>
+      <a-entity id="ceiling-spot" light="type: spot; color: #fff4d8; intensity: 1.6; angle: 62; penumbra: 0.42; distance: 9; castShadow: true; shadowMapWidth: 2048; shadowMapHeight: 2048; shadowCameraNear: 0.45; shadowCameraFar: 8.8; shadowBias: -0.00028; shadowRadius: 3"
+                position="0 3.08 -0.55" rotation="-90 0 0"></a-entity>
+      <a-entity id="rug-spot" light="type: spot; color: #ffe2b0; intensity: 0.85; angle: 48; penumbra: 0.38; distance: 7"
+                position="0 2.85 -1.05" rotation="-88 0 0"></a-entity>
+      <a-entity id="room-fill" light="type: point; color: #fff6d8; intensity: 0.28; distance: 6"
+                position="0.2 1.6 0.2"></a-entity>
+
+      <a-sky id="sky" color="#4aa6e8"></a-sky>
+      <a-sphere id="sun-ball" position="-12 9 -14" radius="1.1" material="color: #fff4c2; shader: flat; emissive: #ffe08a; emissiveIntensity: 0.8"></a-sphere>
+      <a-sphere id="moon-ball" position="10 8 -12" radius="0.7" visible="false"
+                material="color: #e8eef8; shader: flat; emissive: #c8d4e8; emissiveIntensity: 0.55"></a-sphere>
+      <a-sphere position="-8 6 -10" radius="1.6" material="color: #ffffff; shader: flat; opacity: 0.92; transparent: true"></a-sphere>
+      <a-sphere position="-6.6 6.3 -10.4" radius="1.2" material="color: #ffffff; shader: flat; opacity: 0.9; transparent: true"></a-sphere>
+      <a-sphere position="6 7 -12" radius="1.8" material="color: #ffffff; shader: flat; opacity: 0.88; transparent: true"></a-sphere>
+      <a-sphere position="7.6 7.2 -11.5" radius="1.3" material="color: #ffffff; shader: flat; opacity: 0.9; transparent: true"></a-sphere>
+      <a-plane id="garden" position="0 -0.02 -8" rotation="-90 0 0" width="22" height="16"
+               material="color: #6aaa4a; roughness: 1"></a-plane>
+      <a-entity outdoor-tree position="-1.9 0 -6.4"></a-entity>
+      <a-entity outdoor-tree position="2.4 0 -7.2" scale="0.75 0.85 0.75"></a-entity>
+      <a-entity garden-birds></a-entity>
+
+      <a-plane id="floor" position="0 0 0" rotation="-90 0 0" width="8" height="8"
+               proc-tex="kind: wood"
+               material="roughness: 0.82"
+               shadow="receive: true"></a-plane>
+      <a-plane position="-3.28 1.45 -3.4" width="1.44" height="1.78"
+               proc-tex="kind: plaster"
+               material="roughness: 0.95"
+               shadow="receive: true"></a-plane>
+      <a-plane position="0 1.45 -3.4" width="2.28" height="1.78"
+               proc-tex="kind: plaster"
+               material="roughness: 0.95"
+               shadow="receive: true"></a-plane>
+      <a-plane position="3.28 1.45 -3.4" width="1.44" height="1.78"
+               proc-tex="kind: plaster"
+               material="roughness: 0.95"
+               shadow="receive: true"></a-plane>
+      <a-plane position="0 2.77 -3.4" width="8" height="0.86"
+               proc-tex="kind: plaster"
+               material="roughness: 0.95"
+               shadow="receive: true"></a-plane>
+      <a-plane position="0 0.28 -3.4" width="8" height="0.56"
+               proc-tex="kind: plaster"
+               material="roughness: 0.95"
+               shadow="receive: true"></a-plane>
+      <a-plane position="0 1.6 3.4" rotation="0 180 0" width="8" height="3.2"
+               proc-tex="kind: plaster"
+               material="roughness: 0.95"
+               shadow="receive: true"></a-plane>
+      <a-plane position="-4 1.6 0" rotation="0 90 0" width="8" height="3.2"
+               proc-tex="kind: plaster"
+               material="roughness: 0.95"
+               shadow="receive: true"></a-plane>
+      <a-plane position="4 1.6 0" rotation="0 -90 0" width="8" height="3.2"
+               proc-tex="kind: plaster"
+               material="roughness: 0.95"
+               shadow="receive: true"></a-plane>
+      <a-plane position="0 3.2 0" rotation="90 0 0" width="8" height="8"
+               material="color: #f7f7f5; roughness: 1" shadow="receive: true"></a-plane>
+      <a-cylinder position="0 3.16 -0.35" radius="0.32" height="0.04" material="color: #d4b48a; roughness: 0.55"></a-cylinder>
+      <a-cylinder id="ceiling-bulb" position="0 3.12 -0.35" radius="0.24" height="0.03"
+                  material="color: #fff4cc; emissive: #ffe08a; emissiveIntensity: 0.95"></a-cylinder>
+
+      <a-box position="0 0.04 -3.38" width="8" height="0.08" depth="0.04" material="color: #6d4a32; roughness: 0.8"></a-box>
+      <a-box position="0 0.04 3.38" width="8" height="0.08" depth="0.04" material="color: #6d4a32; roughness: 0.8"></a-box>
+      <a-box position="-3.98 0.04 0" width="0.04" height="0.08" depth="8" material="color: #6d4a32; roughness: 0.8"></a-box>
+      <a-box position="3.98 0.04 0" width="0.04" height="0.08" depth="8" material="color: #6d4a32; roughness: 0.8"></a-box>
+
+      <a-box position="1.85 1.45 -3.38" width="1.42" height="1.78" depth="0.02"
+             material="color: #cfe9ff; opacity: 0.18; transparent: true; roughness: 0.05; metalness: 0.15; side: double"></a-box>
+      <a-box position="-1.85 1.45 -3.38" width="1.42" height="1.78" depth="0.02"
+             material="color: #cfe9ff; opacity: 0.18; transparent: true; roughness: 0.05; metalness: 0.15; side: double"></a-box>
+      <a-box position="1.85 1.45 -3.38" width="0.03" height="1.78" depth="0.03" material="color: #5c3d28"></a-box>
+      <a-box position="-1.85 1.45 -3.38" width="0.03" height="1.78" depth="0.03" material="color: #5c3d28"></a-box>
+      <a-box position="1.85 2.38 -3.33" width="1.55" height="0.08" depth="0.06" material="color: #5c3d28; roughness: 0.7" shadow="cast: true"></a-box>
+      <a-box position="1.85 0.54 -3.33" width="1.55" height="0.08" depth="0.06" material="color: #5c3d28; roughness: 0.7" shadow="cast: true"></a-box>
+      <a-box position="1.12 1.46 -3.33" width="0.08" height="1.92" depth="0.06" material="color: #5c3d28; roughness: 0.7" shadow="cast: true"></a-box>
+      <a-box position="2.58 1.46 -3.33" width="0.08" height="1.92" depth="0.06" material="color: #5c3d28; roughness: 0.7" shadow="cast: true"></a-box>
+      <a-box position="-1.85 2.38 -3.33" width="1.55" height="0.08" depth="0.06" material="color: #5c3d28; roughness: 0.7" shadow="cast: true"></a-box>
+      <a-box position="-1.85 0.54 -3.33" width="1.55" height="0.08" depth="0.06" material="color: #5c3d28; roughness: 0.7" shadow="cast: true"></a-box>
+      <a-box position="-2.58 1.46 -3.33" width="0.08" height="1.92" depth="0.06" material="color: #5c3d28; roughness: 0.7" shadow="cast: true"></a-box>
+      <a-box position="-1.12 1.46 -3.33" width="0.08" height="1.92" depth="0.06" material="color: #5c3d28; roughness: 0.7" shadow="cast: true"></a-box>
+      <a-box position="1.85 0.52 -3.2" width="1.55" height="0.06" depth="0.22" material="color: #6a4630; roughness: 0.65" shadow="cast: true"></a-box>
+      <a-box position="-1.85 0.52 -3.2" width="1.55" height="0.06" depth="0.22" material="color: #6a4630; roughness: 0.65" shadow="cast: true"></a-box>
+      <a-plane position="-1.7 1.15 -2.55" rotation="18 22 0" width="1.6" height="2.3"
+               material="color: #ffe7b0; opacity: 0.11; transparent: true; shader: flat; side: double"></a-plane>
+
+      <a-cylinder position="0 0.015 -1.15" radius="1.15" height="0.03" proc-tex="kind: rug"
+                  material="roughness: 1" shadow="receive: true"></a-cylinder>
+
+      <a-box position="0 0.22 0.28" width="1.15" height="0.44" depth="0.95"
+             material="color: #7a4e32; roughness: 0.78"
+             shadow="cast: true; receive: true"></a-box>
+      <a-box position="0 0.52 0.55" width="1.15" height="0.16" depth="0.4"
+             material="color: #8b5c3c; roughness: 0.82"
+             shadow="cast: true; receive: true"></a-box>
+      <a-box position="0 0.72 0.68" width="1.15" height="0.7" depth="0.16"
+             material="color: #7a4e32; roughness: 0.78"
+             shadow="cast: true; receive: true"></a-box>
+      <a-box position="-0.62 0.42 0.28" width="0.12" height="0.84" depth="0.95"
+             material="color: #684028; roughness: 0.85" shadow="cast: true"></a-box>
+      <a-box position="0.62 0.42 0.28" width="0.12" height="0.84" depth="0.95"
+             material="color: #684028; roughness: 0.85" shadow="cast: true"></a-box>
+      <a-box position="0 0.5 0.08" width="0.92" height="0.07" depth="0.55"
+             material="color: #d7a56e; roughness: 0.95" shadow="cast: true; receive: true"></a-box>
+      <a-box position="-0.28 0.56 0.18" width="0.34" height="0.08" depth="0.28"
+             material="color: #c45a4a; roughness: 0.9" shadow="cast: true"></a-box>
+      <a-box position="0.3 0.55 0.02" width="0.3" height="0.06" depth="0.26"
+             material="color: #e8d2a8; roughness: 0.92" shadow="cast: true"></a-box>
+
+      <a-cylinder position="1.15 0.35 0.35" radius="0.16" height="0.08" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
+      <a-cylinder position="1.15 0.62 0.35" radius="0.02" height="0.46" material="color: #d8c4a0"></a-cylinder>
+      <a-sphere id="lamp-bulb" position="1.15 0.92 0.35" radius="0.09" material="color: #ffe7a8; emissive: #ffcc66; emissiveIntensity: 0.85"></a-sphere>
+      <a-cone position="1.15 0.84 0.35" radius-bottom="0.16" radius-top="0.03" height="0.14"
+              material="color: #8a4030; roughness: 0.7" shadow="cast: true"></a-cone>
+
+      <a-box position="1.55 0.09 -1.55" width="0.4" height="0.18" depth="0.4"
+             material="color: #c4a36a; roughness: 0.95" shadow="cast: true; receive: true"></a-box>
+      <a-box position="1.55 0.16 -1.55" width="0.34" height="0.04" depth="0.34"
+             material="color: #a88850; roughness: 0.95"></a-box>
+
+      <a-entity house-plant="kind: monstera" position="-2.15 0 -2.55"></a-entity>
+      <a-entity house-plant="kind: snake" position="-3.2 0 -0.85"></a-entity>
+      <a-entity house-plant="kind: fern" position="3.15 0 0.55"></a-entity>
+      <a-entity house-plant="kind: succulent" position="2.42 0.56 -2.38"></a-entity>
+
+      <a-box position="2.35 0.28 -2.55" width="0.55" height="0.56" depth="0.38"
+             material="color: #6e4a30; roughness: 0.75" shadow="cast: true; receive: true"></a-box>
+      <a-box position="2.28 0.6 -2.5" width="0.22" height="0.04" depth="0.16" material="color: #2d4a7a" shadow="cast: true"></a-box>
+      <a-box position="2.3 0.64 -2.52" width="0.2" height="0.03" depth="0.15" material="color: #8a3030" shadow="cast: true"></a-box>
+      <a-box position="2.32 0.67 -2.48" width="0.18" height="0.025" depth="0.14" material="color: #d8c48a" shadow="cast: true"></a-box>
+
+      <a-sphere id="yarn" position="0.85 0.035 -1.15" radius="0.035"
+                material="color: #d4546a; roughness: 0.7"
+                shadow="cast: true"></a-sphere>
+
+      <a-entity id="food-bowl" cat-bowl="kind: food" position="-0.95 0 -2.25"></a-entity>
+      <a-entity id="water-bowl" cat-bowl="kind: water" position="-0.62 0 -2.25"></a-entity>
+      <a-entity id="catnip-bag" catnip-bag position="1.15 0.02 -2.05"></a-entity>
+      <a-entity id="wand-toy" wand-toy position="0.05 0 -0.95"></a-entity>
+      <a-entity id="news-tv" news-tv="wall: true" position="0 1.58 -3.35"></a-entity>
+      <a-box position="0 1.2 -3.36" width="1.15" height="0.06" depth="0.16" material="color: #6a4630; roughness: 0.7"></a-box>
+
+      <a-entity wall-art="kind: cat" position="-3.96 1.55 -0.35" rotation="0 90 0"></a-entity>
+      <a-entity wall-art="kind: sun; w: 0.36; h: 0.48" position="-3.96 1.4 1.35" rotation="0 90 0"></a-entity>
+      <a-entity wall-art="kind: fish; w: 0.48; h: 0.3" position="3.96 1.62 -0.85" rotation="0 -90 0"></a-entity>
+      <a-entity wall-art="kind: abstract; w: 0.34; h: 0.4" position="3.96 1.42 1.45" rotation="0 -90 0"></a-entity>
+      <a-entity wall-art="kind: sun; w: 0.3; h: 0.28" position="-3.15 1.55 -3.37"></a-entity>
+      <a-entity wall-art="kind: abstract; w: 0.28; h: 0.36" position="3.15 1.5 -3.37"></a-entity>
+
+      <a-box position="0 2.55 -3.16" width="7.5" height="0.08" depth="0.3"
+             material="color: #8a5a38; roughness: 0.82" shadow="cast: true; receive: true"></a-box>
+      <a-box position="-3.72 2.55 0" width="0.28" height="0.08" depth="6.4"
+             material="color: #8a5a38; roughness: 0.82" shadow="cast: true; receive: true"></a-box>
+      <a-box position="3.72 2.55 0" width="0.28" height="0.08" depth="6.4"
+             material="color: #8a5a38; roughness: 0.82" shadow="cast: true; receive: true"></a-box>
+      <a-box position="-1.85 2.5 -3.16" width="0.08" height="0.16" depth="0.22" material="color: #6a4630"></a-box>
+      <a-box position="1.85 2.5 -3.16" width="0.08" height="0.16" depth="0.22" material="color: #6a4630"></a-box>
+      <a-box position="0 2.5 -3.16" width="0.08" height="0.16" depth="0.22" material="color: #6a4630"></a-box>
+      <a-box position="-3.4 1.28 -2.75" width="0.42" height="0.08" depth="0.42"
+             material="color: #7a4e30; roughness: 0.85" shadow="cast: true; receive: true"></a-box>
+      <a-box position="-3.4 1.9 -2.85" width="0.38" height="0.08" depth="0.4"
+             material="color: #7a4e30; roughness: 0.85" shadow="cast: true; receive: true"></a-box>
+      <a-cylinder position="-3.4 1.15 -2.7" radius="0.07" height="2.3"
+                  proc-tex="kind: sisal" material="roughness: 0.95" shadow="cast: true"></a-cylinder>
+      <a-cylinder position="-3.4 0.04 -2.7" radius="0.2" height="0.08" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
+      <a-box position="-3.4 0.58 -2.55" width="0.4" height="0.08" depth="0.4"
+             material="color: #7a4e30; roughness: 0.85" shadow="cast: true; receive: true"></a-box>
+      <a-box position="-3.28 1.55 -2.75" width="0.28" height="0.22" depth="0.28"
+             material="color: #c45a4a; roughness: 0.9" shadow="cast: true"></a-box>
+      <a-box position="1.85 2.42 -3.05" width="0.55" height="0.04" depth="0.22"
+             material="color: #4a6a8a; roughness: 0.7"></a-box>
+      <a-box position="1.85 2.36 -3.05" width="0.5" height="0.08" depth="0.02"
+             material="color: #d4546a; roughness: 0.85"></a-box>
+
+      <a-cylinder position="-2.55 0.42 -0.15" radius="0.075" height="0.84"
+                  proc-tex="kind: sisal" material="roughness: 0.95" shadow="cast: true"></a-cylinder>
+      <a-cylinder position="-2.55 0.04 -0.15" radius="0.14" height="0.06" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
+      <a-cylinder position="-2.55 0.86 -0.15" radius="0.12" height="0.05" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
+      <a-cylinder position="2.7 0.42 -1.85" radius="0.075" height="0.84"
+                  proc-tex="kind: sisal" material="roughness: 0.95" shadow="cast: true"></a-cylinder>
+      <a-cylinder position="2.7 0.04 -1.85" radius="0.14" height="0.06" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
+      <a-cylinder position="2.7 0.86 -1.85" radius="0.12" height="0.05" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
+
+      <a-cylinder position="-3.92 0.1 -2.85" radius="0.055" height="0.1" rotation="0 0 90"
+                  material="color: #1a1210; roughness: 1"></a-cylinder>
+      <a-entity house-mouse></a-entity>
+
+      <a-entity id="cat"
+                sitting-cat
+                hand-pet
+                position="-0.7 0 -1.25"
+                scale="1.15 1.15 1.15"
+                shadow="cast: true"></a-entity>
+
+      <a-entity id="rig" rig-move>
+        <a-entity id="head"
+                  camera
+                  look-controls="enabled: false; reverseMouseDrag: true"
+                  right-look
+                  position="0 1.15 0.38"
+                  rotation="-12 0 0"
+                  wasd-controls="enabled: false"></a-entity>
+        <a-entity id="leftHand"
+                  meta-touch-controls="hand: left"
+                  oculus-touch-controls="hand: left"
+                  vive-controls="hand: left"
+                  hand-tracking-controls="hand: left; modelColor: #f2d2b6; modelOpacity: 0.92"></a-entity>
+        <a-entity id="rightHand"
+                  meta-touch-controls="hand: right"
+                  oculus-touch-controls="hand: right"
+                  vive-controls="hand: right"
+                  hand-tracking-controls="hand: right; modelColor: #f2d2b6; modelOpacity: 0.92"></a-entity>
+      </a-entity>
+    </a-scene>
+  </body>
+</html>

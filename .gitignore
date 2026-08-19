@@ -1,0 +1,5 @@
+certs/
+*.pem
+.DS_Store
+.env
+.env.*
