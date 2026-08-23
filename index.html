@@ -6,9 +6,10 @@
     <title>Lap Cat</title>
     <link rel="icon" href="data:,">
     <script src="https://aframe.io/releases/1.7.1/aframe.min.js"></script>
-    <script src="js/cat.js?v=life25"></script>
+    <script src="js/cat.js?v=life59"></script>
     <style>
       html, body { margin: 0; height: 100%; background: #d8c4a8; overflow: hidden; }
+      #hud, #credits { display: none !important; }
       #hud {
         position: fixed;
         left: 20px;
@@ -55,10 +56,22 @@
     </style>
   </head>
   <body>
+    <div id="keys-bar" style="position:fixed;left:12px;bottom:12px;z-index:20;max-width:min(42rem,92vw);padding:10px 12px;border-radius:10px;background:rgba(12,10,8,0.72);color:#fff6e8;font:13px/1.45 Trebuchet MS,Segoe UI,sans-serif;pointer-events:none">
+      <b>Keys</b> —
+      <b>G</b> stroke (hand) ·
+      <b>H</b> wand ·
+      <b>8</b> chin tickle ·
+      <b>9</b> cat cameras ·
+      <b>Space</b> room views ·
+      <b>T</b> time of day ·
+      <b>3</b> hide this panel ·
+      click floor to walk · click bowls / toys / tree / mouse
+    </div>
     <div id="hud">
       <h1>Lap Cat</h1>
       <p id="mood">Sit down, then rest your hands on her fur.</p>
-      <p id="view-name">View: Watching  ·  Space for next</p>
+      <p id="keys-help" style="opacity:0.85;font-size:13px;line-height:1.45;max-width:34rem">Keys: <b>G</b> stroke · <b>H</b> wand · <b>8</b> chin tickle · <b>9</b> cat cams · <b>Space</b> room views · <b>T</b> time of day · click floor to walk · click bowls / toys / tree / mouse</p>
+      <p id="view-name">View: Watching  ·  Space room · 9 cat cams</p>
       <p id="time-name">Time: Afternoon  ·  T to change</p>
       <p>Desktop: Play, then wave the mouse. VR: pinch to hold the wand — let go and it drops flat. Wave your right hand to call her onto your lap. Left stick moves, right stick turns and goes up or down.</p>
       <div id="hud-actions">
@@ -157,9 +170,9 @@
       <a-box position="-3.98 0.04 0" width="0.04" height="0.08" depth="8" material="color: #6d4a32; roughness: 0.8"></a-box>
       <a-box position="3.98 0.04 0" width="0.04" height="0.08" depth="8" material="color: #6d4a32; roughness: 0.8"></a-box>
 
-      <a-box position="1.85 1.45 -3.38" width="1.42" height="1.78" depth="0.02"
+      <a-box id="window-right" position="1.85 1.45 -3.38" width="1.42" height="1.78" depth="0.02"
              material="color: #cfe9ff; opacity: 0.18; transparent: true; roughness: 0.05; metalness: 0.15; side: double"></a-box>
-      <a-box position="-1.85 1.45 -3.38" width="1.42" height="1.78" depth="0.02"
+      <a-box id="window-left" position="-1.85 1.45 -3.38" width="1.42" height="1.78" depth="0.02"
              material="color: #cfe9ff; opacity: 0.18; transparent: true; roughness: 0.05; metalness: 0.15; side: double"></a-box>
       <a-box position="1.85 1.45 -3.38" width="0.03" height="1.78" depth="0.03" material="color: #5c3d28"></a-box>
       <a-box position="-1.85 1.45 -3.38" width="0.03" height="1.78" depth="0.03" material="color: #5c3d28"></a-box>
@@ -176,7 +189,7 @@
       <a-plane position="-1.7 1.15 -2.55" rotation="18 22 0" width="1.6" height="2.3"
                material="color: #ffe7b0; opacity: 0.11; transparent: true; shader: flat; side: double"></a-plane>
 
-      <a-cylinder position="0 0.015 -1.15" radius="1.15" height="0.03" proc-tex="kind: rug"
+      <a-cylinder id="play-rug" position="0 0.015 -1.15" radius="1.15" height="0.03" proc-tex="kind: rug"
                   material="roughness: 1" shadow="receive: true"></a-cylinder>
 
       <a-box position="0 0.22 0.28" width="1.15" height="0.44" depth="0.95"
@@ -192,12 +205,14 @@
              material="color: #684028; roughness: 0.85" shadow="cast: true"></a-box>
       <a-box position="0.62 0.42 0.28" width="0.12" height="0.84" depth="0.95"
              material="color: #684028; roughness: 0.85" shadow="cast: true"></a-box>
-      <a-box position="0 0.5 0.08" width="0.92" height="0.07" depth="0.55"
-             material="color: #d7a56e; roughness: 0.95" shadow="cast: true; receive: true"></a-box>
-      <a-box position="-0.28 0.56 0.18" width="0.34" height="0.08" depth="0.28"
-             material="color: #c45a4a; roughness: 0.9" shadow="cast: true"></a-box>
-      <a-box position="0.3 0.55 0.02" width="0.3" height="0.06" depth="0.26"
-             material="color: #e8d2a8; roughness: 0.92" shadow="cast: true"></a-box>
+      <a-entity id="sofa-cushions">
+        <a-box position="0 0.5 0.08" width="0.92" height="0.07" depth="0.55"
+               material="color: #d7a56e; roughness: 0.95" shadow="cast: true; receive: true"></a-box>
+        <a-box position="-0.28 0.56 0.18" width="0.34" height="0.08" depth="0.28"
+               material="color: #c45a4a; roughness: 0.9" shadow="cast: true"></a-box>
+        <a-box position="0.3 0.55 0.02" width="0.3" height="0.06" depth="0.26"
+               material="color: #e8d2a8; roughness: 0.92" shadow="cast: true"></a-box>
+      </a-entity>
 
       <a-cylinder position="1.15 0.35 0.35" radius="0.16" height="0.08" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
       <a-cylinder position="1.15 0.62 0.35" radius="0.02" height="0.46" material="color: #d8c4a0"></a-cylinder>
@@ -205,10 +220,12 @@
       <a-cone position="1.15 0.84 0.35" radius-bottom="0.16" radius-top="0.03" height="0.14"
               material="color: #8a4030; roughness: 0.7" shadow="cast: true"></a-cone>
 
-      <a-box position="1.55 0.09 -1.55" width="0.4" height="0.18" depth="0.4"
-             material="color: #c4a36a; roughness: 0.95" shadow="cast: true; receive: true"></a-box>
-      <a-box position="1.55 0.16 -1.55" width="0.34" height="0.04" depth="0.34"
-             material="color: #a88850; roughness: 0.95"></a-box>
+      <a-entity id="cat-box" position="1.55 0 -1.55">
+        <a-box position="0 0.09 0" width="0.4" height="0.18" depth="0.4"
+               material="color: #c4a36a; roughness: 0.95" shadow="cast: true; receive: true"></a-box>
+        <a-box position="0 0.16 0" width="0.34" height="0.04" depth="0.34"
+               material="color: #a88850; roughness: 0.95"></a-box>
+      </a-entity>
 
       <a-entity house-plant="kind: monstera" position="-2.15 0 -2.55"></a-entity>
       <a-entity house-plant="kind: snake" position="-3.2 0 -0.85"></a-entity>
@@ -257,40 +274,53 @@
       <a-box position="-1.85 2.5 -3.16" width="0.08" height="0.16" depth="0.22" material="color: #6a4630"></a-box>
       <a-box position="1.85 2.5 -3.16" width="0.08" height="0.16" depth="0.22" material="color: #6a4630"></a-box>
       <a-box position="0 2.5 -3.16" width="0.08" height="0.16" depth="0.22" material="color: #6a4630"></a-box>
-      <a-box position="-3.4 1.28 -2.75" width="0.42" height="0.08" depth="0.42"
-             material="color: #7a4e30; roughness: 0.85" shadow="cast: true; receive: true"></a-box>
-      <a-box position="-3.4 1.9 -2.85" width="0.38" height="0.08" depth="0.4"
-             material="color: #7a4e30; roughness: 0.85" shadow="cast: true; receive: true"></a-box>
-      <a-cylinder position="-3.4 1.15 -2.7" radius="0.07" height="2.3"
-                  proc-tex="kind: sisal" material="roughness: 0.95" shadow="cast: true"></a-cylinder>
-      <a-cylinder position="-3.4 0.04 -2.7" radius="0.2" height="0.08" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
-      <a-box position="-3.4 0.58 -2.55" width="0.4" height="0.08" depth="0.4"
-             material="color: #7a4e30; roughness: 0.85" shadow="cast: true; receive: true"></a-box>
-      <a-box position="-3.28 1.55 -2.75" width="0.28" height="0.22" depth="0.28"
-             material="color: #c45a4a; roughness: 0.9" shadow="cast: true"></a-box>
+      <a-entity id="cat-tree" position="-3.4 0 -2.7">
+        <a-box position="0 1.28 -0.05" width="0.42" height="0.08" depth="0.42"
+               material="color: #7a4e30; roughness: 0.85" shadow="cast: true; receive: true"></a-box>
+        <a-box position="0 1.9 -0.15" width="0.38" height="0.08" depth="0.4"
+               material="color: #7a4e30; roughness: 0.85" shadow="cast: true; receive: true"></a-box>
+        <a-cylinder position="0 1.15 0" radius="0.07" height="2.3"
+                    proc-tex="kind: sisal" material="roughness: 0.95" shadow="cast: true"></a-cylinder>
+        <a-cylinder position="0 0.04 0" radius="0.2" height="0.08" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
+        <a-box position="0 0.58 0.15" width="0.4" height="0.08" depth="0.4"
+               material="color: #7a4e30; roughness: 0.85" shadow="cast: true; receive: true"></a-box>
+        <a-box position="0.12 1.55 -0.05" width="0.28" height="0.22" depth="0.28"
+               material="color: #c45a4a; roughness: 0.9" shadow="cast: true"></a-box>
+      </a-entity>
       <a-box position="1.85 2.42 -3.05" width="0.55" height="0.04" depth="0.22"
              material="color: #4a6a8a; roughness: 0.7"></a-box>
       <a-box position="1.85 2.36 -3.05" width="0.5" height="0.08" depth="0.02"
              material="color: #d4546a; roughness: 0.85"></a-box>
 
-      <a-cylinder position="-2.55 0.42 -0.15" radius="0.075" height="0.84"
-                  proc-tex="kind: sisal" material="roughness: 0.95" shadow="cast: true"></a-cylinder>
-      <a-cylinder position="-2.55 0.04 -0.15" radius="0.14" height="0.06" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
-      <a-cylinder position="-2.55 0.86 -0.15" radius="0.12" height="0.05" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
-      <a-cylinder position="2.7 0.42 -1.85" radius="0.075" height="0.84"
-                  proc-tex="kind: sisal" material="roughness: 0.95" shadow="cast: true"></a-cylinder>
-      <a-cylinder position="2.7 0.04 -1.85" radius="0.14" height="0.06" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
-      <a-cylinder position="2.7 0.86 -1.85" radius="0.12" height="0.05" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
+      <a-entity id="scratch-post-a" position="-2.55 0 -0.15">
+        <a-cylinder position="0 0.42 0" radius="0.075" height="0.84"
+                    proc-tex="kind: sisal" material="roughness: 0.95" shadow="cast: true"></a-cylinder>
+        <a-cylinder position="0 0.04 0" radius="0.14" height="0.06" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
+        <a-cylinder position="0 0.86 0" radius="0.12" height="0.05" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
+      </a-entity>
+      <a-entity id="scratch-post-b" position="2.7 0 -1.85">
+        <a-cylinder position="0 0.42 0" radius="0.075" height="0.84"
+                    proc-tex="kind: sisal" material="roughness: 0.95" shadow="cast: true"></a-cylinder>
+        <a-cylinder position="0 0.04 0" radius="0.14" height="0.06" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
+        <a-cylinder position="0 0.86 0" radius="0.12" height="0.05" material="color: #5a3a24" shadow="cast: true"></a-cylinder>
+      </a-entity>
 
-      <a-cylinder position="-3.92 0.1 -2.85" radius="0.055" height="0.1" rotation="0 0 90"
+      <a-cylinder id="mouse-hole" position="-3.92 0.1 -2.85" radius="0.055" height="0.1" rotation="0 0 90"
                   material="color: #1a1210; roughness: 1"></a-cylinder>
-      <a-entity house-mouse></a-entity>
+      <a-entity id="house-mouse" house-mouse></a-entity>
 
       <a-entity id="cat"
-                sitting-cat
+                sitting-cat="coat: grey; personality: diva; name: Mist; primary: true"
                 hand-pet
                 position="-0.7 0 -1.25"
                 scale="1.15 1.15 1.15"
+                shadow="cast: true"></a-entity>
+
+      <a-entity id="cat2"
+                sitting-cat="coat: tuxedo; personality: clown; name: Oreo; primary: false"
+                hand-pet
+                position="0.9 0 -1.55"
+                scale="1.2 0.92 1.16"
                 shadow="cast: true"></a-entity>
 
       <a-entity id="rig" rig-move>

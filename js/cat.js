@@ -20,20 +20,27 @@
   window.addEventListener('pointerdown', function () { AudioBus.unlock(); }, true);
   window.addEventListener('keydown', function () { AudioBus.unlock(); }, true);
 
-  function furTexture() {
+  function furTexture(kind) {
     const c = document.createElement('canvas');
     c.width = 512;
     c.height = 512;
     const g = c.getContext('2d');
-    g.fillStyle = '#8e99a4';
+    const black = kind === 'black';
+    g.fillStyle = black ? '#1a1614' : '#8e99a4';
     g.fillRect(0, 0, 512, 512);
     const img = g.getImageData(0, 0, 512, 512);
     const d = img.data;
     for (let i = 0; i < d.length; i += 4) {
-      const n = (Math.random() - 0.5) * 18;
-      d[i] = Math.max(0, Math.min(255, 142 + n));
-      d[i + 1] = Math.max(0, Math.min(255, 153 + n));
-      d[i + 2] = Math.max(0, Math.min(255, 164 + n + 6));
+      const n = (Math.random() - 0.5) * (black ? 14 : 18);
+      if (black) {
+        d[i] = Math.max(0, Math.min(255, 26 + n));
+        d[i + 1] = Math.max(0, Math.min(255, 22 + n));
+        d[i + 2] = Math.max(0, Math.min(255, 20 + n));
+      } else {
+        d[i] = Math.max(0, Math.min(255, 142 + n));
+        d[i + 1] = Math.max(0, Math.min(255, 153 + n));
+        d[i + 2] = Math.max(0, Math.min(255, 164 + n + 6));
+      }
     }
     g.putImageData(img, 0, 0);
     const tex = new THREE.CanvasTexture(c);
@@ -66,15 +73,21 @@
   };
 
   const CLIMB_PATH = [
-    new THREE.Vector3(-3.35, 0.66, -2.5),
-    new THREE.Vector3(-3.35, 1.36, -2.7),
-    new THREE.Vector3(-3.35, 1.98, -2.85),
-    new THREE.Vector3(-3.45, 2.62, -3.05),
-    new THREE.Vector3(-1.85, 2.62, -3.08),
-    new THREE.Vector3(0, 2.62, -3.08),
-    new THREE.Vector3(1.85, 2.62, -3.08),
-    new THREE.Vector3(3.35, 2.62, -3.08),
-    new THREE.Vector3(3.55, 2.62, -1.2)
+    // Feet on each platform / shelf (tops of tree pads + wall ledge)
+    new THREE.Vector3(-3.4, 0.64, -2.52),
+    new THREE.Vector3(-3.4, 1.34, -2.72),
+    new THREE.Vector3(-3.4, 1.96, -2.84),
+    new THREE.Vector3(-3.35, 2.61, -3.02),
+    new THREE.Vector3(-1.85, 2.61, -3.08),
+    new THREE.Vector3(0.0, 2.61, -3.08),
+    new THREE.Vector3(1.85, 2.61, -3.08),
+    new THREE.Vector3(3.35, 2.61, -3.08),
+    new THREE.Vector3(3.55, 2.61, -1.35)
+  ];
+
+  const CUSHION_SPOTS = [
+    new THREE.Vector3(-0.26, 0.6, 0.1),
+    new THREE.Vector3(0.28, 0.6, 0.06)
   ];
 
   const EYE_POS = new THREE.Vector3(0, 0.96, 0.1);
@@ -112,6 +125,14 @@
     sniff: 'Sniffing the air. News, probably.',
     fishwatch: 'Fish. In a bowl. This is unacceptable.',
     carpetpaw: 'Murder mittens on the carpet. Something must die.',
+    chasebuddy: 'Tag. You are it. Run.',
+    flee: 'Being chased. Dignity optional.',
+    wrestle: 'Wrestle club. No rules. All fluff.',
+    groombuddy: 'Allogrooming. Friendship tax paid in spit.',
+    starebuddy: 'Staring contest. First blink loses the couch.',
+    batbuddy: 'Bat-bat. Soft paws, loud opinions.',
+    fight: 'HISS. Swipe. That was NOT for you.',
+    cushionnap: 'Sofa claim. Eyes closed. Tail still talking.',
     tummyup: 'Legs in the air. Staring at you. Pay the tummy tax.',
     tailflap: 'Sitting. Staring. Tail thumping the carpet. Judging.',
     loaf: 'Loaf mode. She is bread now.',
@@ -432,7 +453,7 @@
       this.pos = this.hole.clone();
       this.state = 'hide';
       this.stateTime = 0;
-      this.nextOut = 5 + Math.random() * 3;
+      this.nextOut = 6 + Math.random() * 5;
       this.waypoints = [
         new THREE.Vector3(-2.4, 0.04, -2.2),
         new THREE.Vector3(-0.8, 0.04, -1.15),
@@ -496,7 +517,7 @@
       const dist = TMP_V1.length();
       if (dist < 0.1) {
         if (home) {
-          this.nextOut = 8 + Math.random() * 7;
+          this.nextOut = 7 + Math.random() * 6;
           this.hide();
           return;
         }
@@ -613,8 +634,16 @@
         this.spill.add(bit);
       }
       this.root.add(this.spill);
+      // Stand the bag back up after a bit so the next visit is ready
+      const self = this;
+      if (this._resetTimer) clearTimeout(this._resetTimer);
+      this._resetTimer = setTimeout(function () { self.resetBag(); }, 16000);
     },
     resetBag: function () {
+      if (this._resetTimer) {
+        clearTimeout(this._resetTimer);
+        this._resetTimer = null;
+      }
       this.tipped = false;
       if (this.root) {
         this.root.rotation.z = 0;
@@ -1031,11 +1060,21 @@
       window.addEventListener('pointerup', this.onUp);
       const btn = document.getElementById('play-wand');
       if (btn) btn.addEventListener('click', this.onButton);
+      this.onKey = this.onKey.bind(this);
+      window.addEventListener('keydown', this.onKey);
+    },
+    onKey: function (evt) {
+      if (evt.code !== 'KeyH' && evt.key !== 'h' && evt.key !== 'H') return;
+      if (evt.repeat || evt.metaKey || evt.ctrlKey || evt.altKey) return;
+      if (evt.target && (evt.target.tagName === 'INPUT' || evt.target.tagName === 'TEXTAREA')) return;
+      evt.preventDefault();
+      this.onButton(evt);
     },
     remove: function () {
       window.removeEventListener('pointerdown', this.onDown, true);
       window.removeEventListener('pointermove', this.onMove);
       window.removeEventListener('pointerup', this.onUp);
+      window.removeEventListener('keydown', this.onKey);
       const btn = document.getElementById('play-wand');
       if (btn) btn.removeEventListener('click', this.onButton);
       this.unbindXr();
@@ -1213,9 +1252,14 @@
       if (caught) this.lureWorld.y += 0.05;
     },
     callCat: function () {
-      const cat = document.querySelector('#cat');
-      const body = cat && cat.components['sitting-cat'];
-      if (body) body.startNamedTrick('wand');
+      const nodes = document.querySelectorAll('[sitting-cat]');
+      for (let i = 0; i < nodes.length; i++) {
+        const body = nodes[i].components['sitting-cat'];
+        if (!body) continue;
+        // Don't yank a mid-air leap
+        if (body.trick === 'wand' && body.state === 'trick' && body._wandPhase === 'leap') continue;
+        body.startNamedTrick('wand');
+      }
     },
     setButton: function (label) {
       const btn = document.getElementById('play-wand');
@@ -1244,15 +1288,8 @@
       this.playTarget.z = THREE.MathUtils.clamp(this.playTarget.z, -3.2, 2.8);
     },
     onDown: function (evt) {
+      // Desktop: pick up only via H / the wand button — not by clicking the wand
       if (this.el.sceneEl.is('vr-mode') || evt.button !== 0) return;
-      if (evt.target && evt.target.closest && evt.target.closest('#hud, #credits')) return;
-      if (this.held) return;
-      if (this.hitRod(evt) || this.awaitDrag) {
-        this.awaitDrag = false;
-        this.pickUp();
-        return;
-      }
-      if (this.hitSelf(evt)) this.pickUp();
     },
     startPlay: function () {
       this.playing = true;
@@ -1633,27 +1670,57 @@
   }
 
   AFRAME.registerComponent('sitting-cat', {
+    schema: {
+      coat: { type: 'string', default: 'grey' },
+      personality: { type: 'string', default: 'diva' },
+      name: { type: 'string', default: 'Mist' },
+      primary: { type: 'boolean', default: true }
+    },
+
     init: function () {
-      this.fur = furTexture();
-      this.furMat = mat('#b7c0c8', { map: this.fur, roughness: 0.92 });
-      this.whiteMat = mat('#f4f1ea', { roughness: 0.86 });
-      this.pinkMat = mat('#e7a39a', { roughness: 0.55 });
-      this.noseMat = mat('#4a3a38', { roughness: 0.4 });
-      this.eyeWhite = mat('#f7f0e4', { roughness: 0.28 });
-      this.irisMat = mat('#e07a1c', { roughness: 0.2, metalness: 0.06, emissive: '#c45410', emissiveIntensity: 0.42 });
-      this.irisInner = mat('#b84a0c', { roughness: 0.28, emissive: '#8a3008', emissiveIntensity: 0.2 });
-      this.pupilMat = mat('#0a0806', { roughness: 0.12 });
+      this.isTuxedo = this.data.coat === 'tuxedo';
+      this.isClown = this.data.personality === 'clown';
+      this.traits = this.buildTraits();
+      this.affection = 0.4;
+      this.playUrge = 0.35 + Math.random() * 0.3;
+      this.napUrge = 0.2 + Math.random() * 0.3;
+      this.huntUrge = 0.3;
+      this.socialUrge = 0.25;
+      this.fur = furTexture(this.isTuxedo ? 'black' : 'grey');
+      if (this.isTuxedo) {
+        this.furMat = mat('#1c1816', { map: this.fur, roughness: 0.94 });
+        this.whiteMat = mat('#f7f4ef', { roughness: 0.84 });
+        this.pinkMat = mat('#f08a9a', { roughness: 0.48 });
+        this.noseMat = mat('#2a2220', { roughness: 0.38 });
+        this.eyeWhite = mat('#fffaf2', { roughness: 0.22 });
+        // Brighter jade so the black pupils read clearly
+        this.irisMat = mat('#7adf6a', { roughness: 0.18, metalness: 0.04, emissive: '#3cb05a', emissiveIntensity: 0.55 });
+        this.irisInner = mat('#2f9a48', { roughness: 0.24, emissive: '#1f7a38', emissiveIntensity: 0.22 });
+        this.earMat = mat('#14110f', { roughness: 0.92 });
+        this.collarMat = mat('#5a2040', { roughness: 0.45 });
+        this.whiskerMat = mat('#ffffff', { roughness: 0.32 });
+        this.pupilMat = mat('#050403', { roughness: 0.08 });
+      } else {
+        this.furMat = mat('#b7c0c8', { map: this.fur, roughness: 0.92 });
+        this.whiteMat = mat('#f4f1ea', { roughness: 0.86 });
+        this.pinkMat = mat('#f08a9a', { roughness: 0.48 });
+        this.noseMat = mat('#4a3a38', { roughness: 0.4 });
+        this.eyeWhite = mat('#f7f0e4', { roughness: 0.28 });
+        this.irisMat = mat('#e07a1c', { roughness: 0.2, metalness: 0.06, emissive: '#c45410', emissiveIntensity: 0.42 });
+        this.irisInner = mat('#b84a0c', { roughness: 0.28, emissive: '#8a3008', emissiveIntensity: 0.2 });
+        this.earMat = mat('#7d8894', { roughness: 0.9 });
+        this.collarMat = mat('#2c4a7a', { roughness: 0.45 });
+        this.whiskerMat = mat('#f4efe6', { roughness: 0.4 });
+        this.pupilMat = mat('#0a0806', { roughness: 0.12 });
+      }
       this.shineMat = new THREE.MeshStandardMaterial({
         color: '#ffffff',
         roughness: 0.05,
         emissive: '#ffffff',
-        emissiveIntensity: 0.95
+        emissiveIntensity: this.isTuxedo ? 1.15 : 0.95
       });
       this.padMat = mat('#c98986', { roughness: 0.6 });
-      this.earMat = mat('#7d8894', { roughness: 0.9 });
-      this.collarMat = mat('#2c4a7a', { roughness: 0.45 });
       this.tagMat = mat('#e6c25a', { roughness: 0.25, metalness: 0.65 });
-      this.whiskerMat = mat('#f4efe6', { roughness: 0.4 });
 
       this.root = new THREE.Group();
       this.body = new THREE.Group();
@@ -1672,18 +1739,30 @@
       this.sitBlend = 0;
       this.walkPhase = 0;
       this.yaw = 0;
-      this.pos = new THREE.Vector3(-0.7, 0, -1.25);
+      this.pos = this.el.object3D.position.clone();
+      this.pos.y = 0;
       this.jumpFrom = new THREE.Vector3();
-      this.lapPos = new THREE.Vector3(0, 0.5, -0.18);
+      this.seatLift = this.isTuxedo ? 0.1 : 0.06;
+      this.lapPos = new THREE.Vector3(0, 0.58 + this.seatLift, -0.18);
+      this._napping = false;
+      this._climbHop = false;
+      this._hopT = 0;
+      this._buddy = null;
+      this._playRole = '';
+      this.wanderPhase = this.isTuxedo ? 1.85 : 0;
+      this.wanderBiasX = this.isTuxedo ? 0.55 : -0.15;
       this.happiness = 0;
       this.petting = false;
       this.strokeEnergy = 0;
       this.lean = 0;
       this.blink = 0;
-      this.nextBlink = 2.2;
+      this.blinkHold = 0;
+      this.nextBlink = 1.2 + Math.random() * 1.8;
       this.purr = createPurr();
       this.meow = createMeow();
+      this.growl = createGrowl();
       this.eatSound = createEat();
+      this.nipSound = createNipRustle();
       this.mood = 'sweet';
       this.moodTimer = 8 + Math.random() * 6;
       this.temper = 0.35;
@@ -1710,10 +1789,13 @@
       this.zoomNext = 0;
       this.leftLap = false;
       this.lick = 0;
-      this.nextLick = 3.5;
+      this.blepHold = false;
+      this.nextLick = 14 + Math.random() * 12;
       this.doubleBlink = 0;
       this.climbIndex = 0;
       this.wantChase = false;
+      this.mouseCool = 1 + Math.random() * 2;
+      this.mouseCheck = 0;
       this._wandPhase = '';
       this._wandTimer = 0;
       this._wandStalk = 0.3;
@@ -1728,11 +1810,17 @@
       this.awayTime = 0;
       this.eyePos = EYE_POS.clone();
       this.makeHearts();
+      this.nameTag = null;
+      this.nameArrow = null;
+      this.nameSprite = null;
+      this.nameTagAge = 0;
+      this.nameTagDelay = 5;
+      this.nameTagDone = false;
       this.onPet = this.onPet.bind(this);
       this.onFloorClick = this.onFloorClick.bind(this);
       this.onMouseDash = this.onMouseDash.bind(this);
       this.el.addEventListener('cat-pet', this.onPet);
-      window.addEventListener('pointerdown', this.onFloorClick);
+      if (this.data.primary) window.addEventListener('pointerdown', this.onFloorClick);
       this.el.sceneEl.addEventListener('mouse-dash', this.onMouseDash);
       this.el.object3D.position.copy(this.pos);
       this.el.object3D.rotation.set(0, 0, 0);
@@ -1740,7 +1828,7 @@
 
     remove: function () {
       this.el.removeEventListener('cat-pet', this.onPet);
-      window.removeEventListener('pointerdown', this.onFloorClick);
+      if (this.data.primary) window.removeEventListener('pointerdown', this.onFloorClick);
       this.el.sceneEl.removeEventListener('mouse-dash', this.onMouseDash);
       this.purr.stop();
       if (this.eatSound) this.eatSound.stop();
@@ -1753,14 +1841,24 @@
       const sphere = new THREE.SphereGeometry(1, 22, 16);
       const cap = new THREE.CapsuleGeometry(1, 1.2, 6, 12);
 
-      this.body.position.set(0, 0.072, 0);
+      this.body.position.set(0, this.isTuxedo ? 0.012 : 0.032, 0);
       this.root.add(this.body);
 
-      this.haunch = mesh(sphere, fur, 0, 0.04, -0.07, 0.09, 0.07, 0.08);
-      this.chest = mesh(sphere, fur, 0, 0.05, 0.07, 0.075, 0.065, 0.07);
-      this.body.add(this.haunch);
-      this.body.add(this.chest);
-      this.body.add(mesh(sphere, white, 0, 0.03, 0.1, 0.045, 0.05, 0.04));
+      if (this.isTuxedo) {
+        this.haunch = mesh(sphere, fur, 0, 0.045, -0.075, 0.115, 0.09, 0.1);
+        this.chest = mesh(sphere, fur, 0, 0.055, 0.075, 0.095, 0.082, 0.09);
+        this.body.add(this.haunch);
+        this.body.add(this.chest);
+        // Flat tuxedo bib — wide/shallow, tucked into chest (not a hanging ball)
+        this.body.add(mesh(sphere, white, 0, 0.04, 0.09, 0.052, 0.05, 0.032));
+      } else {
+        this.haunch = mesh(sphere, fur, 0, 0.04, -0.07, 0.09, 0.07, 0.08);
+        this.chest = mesh(sphere, fur, 0, 0.05, 0.07, 0.075, 0.065, 0.07);
+        this.body.add(this.haunch);
+        this.body.add(this.chest);
+        // Short wide tummy blaze — shallow depth so it doesn’t read as a hanging egg
+        this.body.add(mesh(sphere, white, 0, 0.03, 0.078, 0.056, 0.022, 0.02));
+      }
 
       const legSpecs = [
         { x: -0.04, z: 0.08, front: true },
@@ -1775,8 +1873,9 @@
         leg.userData.side = spec.x < 0 ? -1 : 1;
         leg.userData.restY = 0.02;
         leg.userData.restZ = spec.z;
-        const bone = mesh(cap, fur, 0, -0.035, 0, 0.016, 0.028, 0.016);
-        const paw = mesh(sphere, fur, 0, -0.074, 0.008, 0.02, 0.012, 0.022);
+        const bone = mesh(cap, fur, 0, this.isTuxedo ? -0.038 : -0.028, 0, this.isTuxedo ? 0.02 : 0.018, this.isTuxedo ? 0.032 : 0.022, this.isTuxedo ? 0.02 : 0.018);
+        const pawMat = this.isTuxedo ? white : fur;
+        const paw = mesh(sphere, pawMat, 0, this.isTuxedo ? -0.078 : -0.058, 0.008, this.isTuxedo ? 0.023 : 0.02, this.isTuxedo ? 0.014 : 0.012, this.isTuxedo ? 0.025 : 0.022);
         paw.add(mesh(sphere, this.padMat, 0, -0.006, 0.002, 0.7, 0.4, 0.7));
         leg.add(bone);
         leg.add(paw);
@@ -1789,8 +1888,14 @@
       this.head.add(mesh(sphere, fur, 0, 0.018, 0.0, 0.062, 0.056, 0.058));
       this.head.add(mesh(sphere, fur, -0.036, 0.004, 0.028, 0.022, 0.02, 0.02));
       this.head.add(mesh(sphere, fur, 0.036, 0.004, 0.028, 0.022, 0.02, 0.02));
-      this.head.add(mesh(sphere, white, 0, 0.002, 0.044, 0.028, 0.02, 0.022));
-      this.head.add(mesh(sphere, this.noseMat, 0, 0.001, 0.064, 0.008, 0.006, 0.008));
+      if (this.isTuxedo) this.head.add(mesh(sphere, white, 0, 0.0, 0.046, 0.034, 0.026, 0.028));
+      else this.head.add(mesh(sphere, white, 0, 0.002, 0.044, 0.028, 0.02, 0.022));
+      if (this.isTuxedo) {
+        // Pink tuxedo nose — larger so it reads on the white muzzle
+        this.head.add(mesh(sphere, this.pinkMat, 0, 0.0, 0.068, 0.014, 0.01, 0.012));
+      } else {
+        this.head.add(mesh(sphere, this.noseMat, 0, 0.001, 0.064, 0.008, 0.006, 0.008));
+      }
       const collar = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.004, 8, 18), this.collarMat);
       collar.rotation.x = 1.25;
       collar.position.set(0, -0.004, 0.016);
@@ -1800,8 +1905,9 @@
       tag.rotation.x = 1.15;
       tag.position.set(0.026, -0.01, 0.028);
       this.head.add(tag);
-      this.tongue = mesh(sphere, this.pinkMat, 0, -0.004, 0.056, 0.007, 0.0035, 0.01);
+      this.tongue = mesh(sphere, this.pinkMat, 0, -0.01, 0.052, 0.011, 0.006, 0.016);
       this.tongue.visible = false;
+      this.tongue.renderOrder = 2;
       this.head.add(this.tongue);
       this.makeWhiskers();
 
@@ -1813,19 +1919,28 @@
       [-0.023, 0.023].forEach(function (x) {
         const eye = new THREE.Group();
         eye.position.set(x, 0.021, 0.047);
-        const white = mesh(sphere, this.eyeWhite, 0, 0, 0, 0.017, 0.017, 0.01);
-        const iris = mesh(sphere, this.irisMat, 0, 0, 0.004, 0.0155, 0.0155, 0.011);
-        const inner = mesh(sphere, this.irisInner, 0, 0, 0.008, 0.008, 0.008, 0.005);
-        const pupil = mesh(sphere, this.pupilMat, 0, 0, 0.011, 0.002, 0.0125, 0.0035);
-        pupil.userData.pupilScale = { x: 0.002, y: 0.0125, z: 0.0035 };
+        const cute = this.isTuxedo;
+        const ew = cute ? 0.02 : 0.017;
+        const irisR = cute ? 0.018 : 0.0155;
+        // Tubby: thicker oval pupils so they don't vanish into the green
+        const px = cute ? 0.0055 : 0.002;
+        const py = cute ? 0.0135 : 0.0125;
+        const pz = cute ? 0.005 : 0.0035;
+        const white = mesh(sphere, this.eyeWhite, 0, 0, 0, ew, ew, cute ? 0.012 : 0.01);
+        const iris = mesh(sphere, this.irisMat, 0, 0, 0.004, irisR, irisR, cute ? 0.013 : 0.011);
+        const inner = mesh(sphere, this.irisInner, 0, 0, 0.008, cute ? 0.01 : 0.008, cute ? 0.01 : 0.008, cute ? 0.006 : 0.005);
+        const pupil = mesh(sphere, this.pupilMat, 0, 0, cute ? 0.012 : 0.011, px, py, pz);
+        pupil.userData.pupilScale = { x: px, y: py, z: pz };
         const shine = new THREE.Mesh(sphere, this.shineMat);
-        shine.position.set(x < 0 ? 0.004 : -0.004, 0.005, 0.013);
-        shine.scale.set(0.0036, 0.0032, 0.002);
+        shine.position.set(x < 0 ? 0.0045 : -0.0045, cute ? 0.006 : 0.005, cute ? 0.0145 : 0.013);
+        shine.scale.set(cute ? 0.005 : 0.0036, cute ? 0.0044 : 0.0032, cute ? 0.0026 : 0.002);
         shine.castShadow = false;
         shine.receiveShadow = false;
-        const lid = mesh(sphere, fur, 0, 0.011, 0.003, 0.018, 0.005, 0.012);
-        lid.userData.lidScale = { x: 0.018, y: 0.016, z: 0.012 };
-        lid.userData.lidY = 0.011;
+        const lid = mesh(sphere, fur, 0, 0.012, 0.006, cute ? 0.023 : 0.02, cute ? 0.004 : 0.0035, cute ? 0.016 : 0.014);
+        lid.userData.lidScale = { x: cute ? 0.023 : 0.02, y: cute ? 0.02 : 0.017, z: cute ? 0.016 : 0.014 };
+        lid.userData.lidY = 0.012;
+        lid.userData.openY = cute ? 0.004 : 0.0035;
+        lid.renderOrder = 1;
         eye.add(white, iris, inner, pupil, shine, lid);
         this.head.add(eye);
         this.pupils.push(pupil);
@@ -1848,10 +1963,12 @@
         { y: 0.002, pitch: 0.02 },
         { y: -0.004, pitch: -0.18 }
       ];
+      const len = this.isTuxedo ? 0.068 : 0.04;
+      const thick = this.isTuxedo ? 0.0016 : 0.001;
       [-1, 1].forEach(function (side) {
         rows.forEach(function (row) {
-          const hair = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.001, 0.001), this.whiskerMat);
-          hair.position.set(side * 0.042, row.y + 0.004, 0.052);
+          const hair = new THREE.Mesh(new THREE.BoxGeometry(len, thick, thick), this.whiskerMat);
+          hair.position.set(side * (this.isTuxedo ? 0.05 : 0.042), row.y + 0.004, this.isTuxedo ? 0.055 : 0.052);
           hair.rotation.set(0, side * -0.22, side * row.pitch);
           hair.castShadow = false;
           this.head.add(hair);
@@ -1881,11 +1998,73 @@
       }
     },
 
+    makeNameIntro: function () {
+      const name = this.data.name || (this.isTuxedo ? 'Oreo' : 'Mist');
+      const group = new THREE.Group();
+      group.position.set(0, this.isTuxedo ? 0.34 : 0.3, 0);
+      group.renderOrder = 10;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 72;
+      const g = canvas.getContext('2d');
+      g.clearRect(0, 0, 256, 72);
+      g.font = '700 34px Trebuchet MS, Segoe UI, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const label = name;
+      const tw = Math.max(96, g.measureText(label).width + 36);
+      const x0 = 128 - tw * 0.5;
+      g.fillStyle = 'rgba(18, 12, 8, 0.72)';
+      g.beginPath();
+      const r = 14;
+      g.moveTo(x0 + r, 10);
+      g.arcTo(x0 + tw, 10, x0 + tw, 58, r);
+      g.arcTo(x0 + tw, 58, x0, 58, r);
+      g.arcTo(x0, 58, x0, 10, r);
+      g.arcTo(x0, 10, x0 + tw, 10, r);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#fff6e8';
+      g.fillText(label, 128, 34);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false
+      }));
+      sprite.scale.set(0.5, 0.14, 1);
+      sprite.position.set(0, 0.1, 0);
+      sprite.renderOrder = 11;
+      group.add(sprite);
+
+      const arrow = new THREE.Mesh(
+        new THREE.ConeGeometry(0.028, 0.055, 3),
+        new THREE.MeshBasicMaterial({ color: 0xffe7b0, depthTest: false, transparent: true, opacity: 1 })
+      );
+      arrow.rotation.z = Math.PI;
+      arrow.position.set(0, 0.01, 0);
+      arrow.renderOrder = 11;
+      group.add(arrow);
+
+      this.root.add(group);
+      this.nameTag = group;
+      this.nameSprite = sprite;
+      this.nameArrow = arrow;
+      this.nameTagAge = 0;
+    },
+
     onPet: function (evt) {
       AudioBus.unlock();
       this.petting = !!evt.detail.active;
       if (evt.detail.point) this.petPoint.copy(evt.detail.point);
-      this.classifyPet(this.petting ? evt.detail.point : null);
+      if (evt.detail.forceZone === 'chin' || evt.detail.forceZone === 'head' || evt.detail.forceZone === 'back') {
+        this.petZone = evt.detail.forceZone;
+        if (this.petting && this.petZone === 'chin') this.chinTickle = 1;
+      } else this.classifyPet(this.petting ? evt.detail.point : null);
       if (!this.petting) return;
       if (evt.detail.stroke > 0.0015) {
         this.happiness = Math.min(1, this.happiness + evt.detail.stroke * 2.4);
@@ -1894,7 +2073,8 @@
         if (evt.detail.stroke > 0.01) this.burstHeart();
         if (this.petZone === 'belly') this.bellyTickle = 1;
         if (this.petZone === 'chin') this.chinTickle = 1;
-        if (this.petZone === 'head' || this.petZone === 'chin') {
+        // Head push is for crown scritches only — chin gets its own lift
+        if (this.petZone === 'head') {
           this.headPush = Math.min(1, this.headPush + evt.detail.stroke * 5);
         }
       }
@@ -1926,7 +2106,17 @@
       this.petZone = 'back';
     },
 
+    buddyOnLap: function () {
+      const buddy = this.getBuddy();
+      if (!buddy) return false;
+      if (buddy.calledToLap) return true;
+      if (buddy.state === 'sit' || buddy.state === 'approach' || buddy.state === 'jump') return true;
+      if (buddy.state === 'trick' && !buddy.leftLap && buddy.pos && buddy.pos.y > 0.28) return true;
+      return false;
+    },
+
     comeToLap: function () {
+      if (this.buddyOnLap()) return;
       const cam = this.el.sceneEl.camera;
       if (this.el.sceneEl.is('vr-mode') && cam) {
         cam.updateMatrixWorld(true);
@@ -1936,11 +2126,11 @@
         if (TMP_V1.lengthSq() < 1e-6) TMP_V1.set(0, 0, -1);
         TMP_V1.normalize();
         this.lapPos.addScaledVector(TMP_V1, 0.34);
-        this.lapPos.y = THREE.MathUtils.clamp(this.lapPos.y - 0.92, 0.32, 0.88);
+        this.lapPos.y = THREE.MathUtils.clamp(this.lapPos.y - 0.82, 0.52, 0.98) + this.seatLift;
         this.lapPos.x = THREE.MathUtils.clamp(this.lapPos.x, -3.2, 3.2);
         this.lapPos.z = THREE.MathUtils.clamp(this.lapPos.z, -3.0, 2.6);
       } else {
-        this.lapPos.set(0, 0.5, -0.18);
+        this.lapPos.set(0, 0.58 + this.seatLift, -0.18);
       }
       this.calledToLap = true;
       this.trick = '';
@@ -1960,6 +2150,7 @@
 
     detectWave: function (dt) {
       this.waveCool = Math.max(0, this.waveCool - dt);
+      if (!this.data.primary) return;
       if (!this.el.sceneEl.is('vr-mode')) return;
       const toy = document.querySelector('#wand-toy');
       const wand = toy && toy.components['wand-toy'];
@@ -1995,27 +2186,236 @@
     },
 
 
-    tickTemper: function (dt) {
-      this.moodTimer -= dt;
-      if (this.moodTimer <= 0) {
-        const roll = Math.random();
-        if (roll < 0.34) this.mood = 'sweet';
-        else if (roll < 0.67) this.mood = 'spicy';
-        else this.mood = 'chaos';
-        this.temper = this.mood === 'sweet' ? 0.25 : (this.mood === 'spicy' ? 0.55 : 0.85);
-        this.moodTimer = (this.mood === 'chaos' ? 6 : 10) + Math.random() * 8;
-        if (this.mood === 'chaos' && this.state === 'sit' && !this.petting && Math.random() < 0.7) {
-          this.startNamedTrick(Math.random() < 0.5 ? 'zoom' : 'climb', true);
-        } else if (this.mood === 'sweet' && this.state !== 'sit' && this.state !== 'approach' && this.state !== 'jump' && Math.random() < 0.45) {
-          this.comeToLap();
+
+    buildTraits: function () {
+      // Mist = regal loft queen. Oreo = tubby chaos goblin.
+      if (this.isClown) {
+        return {
+          id: 'clown',
+          label: 'Oreo',
+          lapLove: 0.22,
+          lapPatience: 0.28,
+          playDrive: 0.94,
+          huntDrive: 0.9,
+          climbDrive: 0.48,
+          napDrive: 0.58,
+          socialDrive: 0.95,
+          dignity: 0.18,
+          stareDrive: 0.22,
+          groomDrive: 0.28,
+          watchDrive: 0.3,
+          foodDrive: 0.72,
+          spiceLeave: 0.78,
+          chaosBurst: 0.9,
+          affectionNeed: 0.55,
+          wanderSpeed: 0.78,
+          walkMul: 1.12,
+          voice: 'clown'
+        };
+      }
+      return {
+        id: 'diva',
+        label: 'Mist',
+        lapLove: 0.45,
+        lapPatience: 0.5,
+        playDrive: 0.48,
+        huntDrive: 0.55,
+        climbDrive: 0.78,
+        napDrive: 0.65,
+        socialDrive: 0.62,
+        dignity: 0.92,
+        stareDrive: 0.9,
+        groomDrive: 0.86,
+        watchDrive: 0.85,
+        foodDrive: 0.4,
+        spiceLeave: 0.5,
+        chaosBurst: 0.38,
+        affectionNeed: 0.82,
+        wanderSpeed: 0.52,
+        walkMul: 0.9,
+        voice: 'diva'
+      };
+    },
+
+    weightedPick: function (bags) {
+      let total = 0;
+      for (let i = 0; i < bags.length; i++) total += Math.max(0, bags[i].w);
+      if (total <= 0) return bags[0].items[0];
+      let r = Math.random() * total;
+      for (let i = 0; i < bags.length; i++) {
+        r -= Math.max(0, bags[i].w);
+        if (r <= 0) {
+          const items = bags[i].items;
+          return items[Math.floor(Math.random() * items.length)];
         }
       }
-      if (this.mood === 'spicy' && this.state === 'sit' && this.stateTime > 6 && !this.petting && Math.random() < 0.004) {
-        this.startNamedTrick(Math.random() < 0.5 ? 'zoom' : 'fishwatch', true);
+      return bags[bags.length - 1].items[0];
+    },
+
+    thinkCat: function (dt) {
+      const T = this.traits || this.buildTraits();
+      if (this.petting || this.strokeHold > 0.35) {
+        this.affection = Math.min(1, this.affection + dt * 0.4);
+        this.playUrge = Math.max(0, this.playUrge - dt * 0.05);
+      } else {
+        this.affection = Math.max(0, this.affection - dt * 0.035 * T.affectionNeed);
+        this.playUrge = Math.min(1, this.playUrge + dt * 0.028 * T.playDrive);
+        this.napUrge = Math.min(1, this.napUrge + dt * 0.018 * T.napDrive);
+        this.socialUrge = Math.min(1, this.socialUrge + dt * 0.02 * T.socialDrive);
+        this.huntUrge = Math.min(1, this.huntUrge + dt * 0.022 * T.huntDrive);
+      }
+      if (this.state === 'trick') {
+        const busy = this.trick === 'zoom' || this.trick === 'wrestle' || this.trick === 'chasebuddy' || this.trick === 'chase' || this.trick === 'wand';
+        if (busy) {
+          this.playUrge = Math.max(0, this.playUrge - dt * 0.18);
+          this.napUrge = Math.min(1, this.napUrge + dt * 0.12);
+          this.huntUrge = Math.max(0, this.huntUrge - dt * 0.1);
+        }
+        if (this.trick === 'cushionnap' || this.trick === 'sleep' || this.trick === 'loaf') {
+          this.napUrge = Math.max(0, this.napUrge - dt * 0.15);
+          this.playUrge = Math.min(1, this.playUrge + dt * 0.04 * T.playDrive);
+        }
+      }
+      if (this.state === 'sit' && this.petting) this.napUrge = Math.min(1, this.napUrge + dt * 0.05);
+    },
+
+    voiceLine: function (key) {
+      const diva = {
+        wander: 'Gliding. Judging the furniture arrangement.',
+        approach: 'You may host me. Briefly.',
+        sit: 'Claiming the lap. Do not squirm.',
+        idle: 'Considering which of you is worthy.',
+        ignore: 'Ahem. The chin exists. Use it.',
+        spicy: 'I am not amused. Do better.',
+        chaos: 'Royalty has entered her villain era.',
+        sweet: 'Slow blink. You are… acceptable.',
+        hunt: 'Prey detected. Dignity paused.',
+        play: 'A single elegant bat. That is all.',
+        nap: 'Throne secured. Eyes closing. Do not move.'
+      };
+      const clown = {
+        wander: 'Tubby patrol. Looking for trouble.',
+        approach: 'Coming in hot. Prepare the pets.',
+        sit: 'Lap claimed! Squish protocol engaged.',
+        idle: 'Brain cell loading… loading… ZOOM?',
+        ignore: 'Hello?? The void demands scritches.',
+        spicy: 'Tail thumping. Someone will pay.',
+        chaos: 'THE FLOOR IS LAVA AND ALSO A TOY.',
+        sweet: 'Blep. Love you. Also your sleeve.',
+        hunt: 'MOUSE. ALL PAWS. NO BRAKES.',
+        play: 'Wrestle club is now in session.',
+        nap: 'Crash nap. Wake me for snacks or chaos.'
+      };
+      const pack = (this.traits && this.traits.voice === 'clown') ? clown : diva;
+      return pack[key] || pack.idle;
+    },
+
+    tickTemper: function (dt) {
+      this.thinkCat(dt);
+      const T = this.traits || this.buildTraits();
+      this.moodTimer -= dt;
+      if (this.moodTimer <= 0) {
+        // Personality-skewed mood rolls
+        const roll = Math.random();
+        let sweetW = 0.34 + T.affectionNeed * 0.12 - T.chaosBurst * 0.08;
+        let spicyW = 0.33 + T.dignity * 0.1;
+        // normalize
+        const chaosW = Math.max(0.15, 1 - sweetW - spicyW);
+        const total = sweetW + spicyW + chaosW;
+        const a = sweetW / total;
+        const b = (sweetW + spicyW) / total;
+        if (roll < a) this.mood = 'sweet';
+        else if (roll < b) this.mood = 'spicy';
+        else this.mood = 'chaos';
+        this.temper = this.mood === 'sweet' ? 0.22 : (this.mood === 'spicy' ? 0.58 : 0.88);
+        this.moodTimer = (this.mood === 'chaos' ? 5 + T.chaosBurst * 3 : 9) + Math.random() * 7;
+
+        const free = this.state !== 'sit' && this.state !== 'approach' && this.state !== 'jump' && this.state !== 'jumpdown';
+        const onLap = this.state === 'sit';
+
+        if (this.mood === 'chaos') {
+          if (onLap && !this.petting && Math.random() < (0.45 + T.chaosBurst * 0.4)) {
+            const burst = this.weightedPick([
+              { w: T.playDrive, items: ['zoom', 'zoom', 'carpetpaw'] },
+              { w: T.climbDrive, items: ['climb', 'post'] },
+              { w: T.socialDrive, items: ['chasebuddy', 'wrestle', 'batbuddy'] },
+              { w: T.huntDrive * 0.5, items: ['yarn', 'pounce'] }
+            ]);
+            this.startNamedTrick(burst, true);
+          } else if (free && Math.random() < (0.4 + T.chaosBurst * 0.45)) {
+            const burst = this.weightedPick([
+              { w: T.playDrive, items: ['zoom', 'zoom', 'pounce', 'yarn'] },
+              { w: T.socialDrive, items: ['chasebuddy', 'wrestle', 'batbuddy', 'fight'] },
+              { w: T.climbDrive, items: ['climb', 'climb', 'post'] },
+              { w: T.huntDrive, items: ['yarn', 'carpetpaw'] }
+            ]);
+            this.startNamedTrick(burst, false);
+          }
+        } else if (this.mood === 'sweet') {
+          if (free && this.affection < T.affectionNeed * 0.55 && Math.random() < T.lapLove * 0.22) {
+            if (!this.buddyOnLap()) this.comeToLap();
+          } else if (free && Math.random() < 0.55) {
+            // Prefer floor life over the lap
+            this.startNamedTrick(this.weightedPick([
+              { w: T.playDrive, items: ['yarn', 'carpetpaw', 'zoom'] },
+              { w: T.socialDrive, items: ['chasebuddy', 'wrestle', 'batbuddy', 'groombuddy'] },
+              { w: T.groomDrive, items: ['groom', 'slowblink', 'loaf'] },
+              { w: T.watchDrive, items: ['fishwatch', 'birdwatch'] },
+              { w: T.climbDrive, items: ['climb', 'post', 'box'] }
+            ]), false);
+          } else if (free && Math.random() < T.groomDrive * 0.35) {
+            this.startNamedTrick(this.weightedPick([
+              { w: T.groomDrive, items: ['groom', 'slowblink', 'eyecontact', 'loaf'] },
+              { w: T.socialDrive * 0.5, items: ['groombuddy', 'starebuddy'] },
+              { w: T.watchDrive, items: ['fishwatch', 'birdwatch'] }
+            ]), false);
+          }
+        } else if (this.mood === 'spicy') {
+          if (onLap && !this.petting && Math.random() < T.spiceLeave * 0.55) {
+            this.startNamedTrick(this.weightedPick([
+              { w: T.stareDrive, items: ['stare', 'tailflap', 'fishwatch'] },
+              { w: T.climbDrive, items: ['climb', 'post'] },
+              { w: T.playDrive * 0.6, items: ['zoom', 'scratch'] }
+            ]), true);
+          } else if (free && Math.random() < 0.4) {
+            this.startNamedTrick(this.weightedPick([
+              { w: T.stareDrive, items: ['stare', 'tailflap', 'starebuddy'] },
+              { w: T.climbDrive, items: ['post', 'scratch', 'climb'] },
+              { w: T.watchDrive, items: ['fishwatch', 'birdwatch'] }
+            ]), false);
+          }
+        }
+      }
+
+      // Lap patience: divas stay; clowns get antsy
+      if (this.state === 'sit' && !this.petting && this.strokeHold < 0.25) {
+        const patience = 8 + this.traits.lapPatience * 22;
+        if (this.stateTime > patience && Math.random() < 0.01 + (1 - this.traits.lapPatience) * 0.02) {
+          this.startNamedTrick(this.weightedPick([
+            { w: this.traits.playDrive, items: ['zoom', 'yarn', 'carpetpaw'] },
+            { w: this.traits.napDrive, items: ['cushionnap', 'loaf', 'sunloaf'] },
+            { w: this.traits.watchDrive, items: ['fishwatch', 'birdwatch', 'stare'] },
+            { w: this.traits.climbDrive, items: ['climb', 'post'] }
+          ]), true);
+        }
+      }
+
+      // Affection hunger — come demand pets
+      if (this.affection < 0.18 && this.state === 'wander' && Math.random() < dt * 0.15 * this.traits.affectionNeed) {
+        if (!this.buddyOnLap()) this.comeToLap();
+      }
+
+      // Oreo crashes after play; Mist loft-naps when serene
+      if (this.napUrge > 0.82 && this.state === 'idle' && Math.random() < dt * 0.8) {
+        this.napUrge = 0.2;
+        this.startNamedTrick(this.traits.id === 'clown' ? 'cushionnap' : (Math.random() < 0.5 ? 'loaf' : 'cushionnap'), false);
       }
     },
 
     maybeGoSit: function (dt) {
+      const T = this.traits || this.buildTraits();
+      // Rare lap visits — they should mostly entertain themselves
+      const interval = 55 + (1 - T.lapLove) * 95 + (this.data.primary ? 0 : 12);
       const heading = this.state === 'approach' || this.state === 'jump';
       const onSeat = this.state === 'sit' || (this.state === 'trick' && !this.leftLap && this.pos.distanceTo(this.lapPos) < 0.3);
       if (onSeat || heading) {
@@ -2024,8 +2424,20 @@
       }
       const toy = document.querySelector('#wand-toy');
       if (toy && toy.components['wand-toy'] && toy.components['wand-toy'].held) return;
-      this.awayTime += dt;
-      if (this.awayTime >= 20) {
+      // Soft affection craving — don't rush the lap
+      const accel = 1 + Math.max(0, T.affectionNeed - this.affection) * 0.25;
+      this.awayTime += dt * accel;
+      if (this.awayTime >= interval) {
+        if (this.buddyOnLap()) {
+          this.awayTime = interval - 18;
+          return;
+        }
+        // Often pick a floor activity instead of the lap
+        if (Math.random() < 0.55) {
+          this.awayTime = interval * 0.35;
+          if (this.state === 'idle' || this.state === 'wander') this.pickTrick(false);
+          return;
+        }
         this.awayTime = 0;
         this.comeToLap();
       }
@@ -2034,12 +2446,52 @@
     soakPets: function (dt) {
       if (this.strokeHold < 0.3) return false;
       if (this.state === 'approach' || this.state === 'jump' || this.state === 'jumpdown') return false;
-      if (this.trick === 'climb' || this.trick === 'chase' || this.trick === 'zoom') return false;
+      if (this.trick === 'climb' || this.trick === 'chase' || this.trick === 'zoom' || this.trick === 'flee' || this.trick === 'chasebuddy' || this.trick === 'wrestle' || this.trick === 'batbuddy') return false;
       if (this.calledToLap) return false;
       if (this.trick === 'wand' && this._wandPhase === 'leap') return false;
       this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0.88, 5, dt);
       if (this.pos.y < 0.3) this.pos.y = 0;
       return true;
+    },
+
+    // Nearest free-ish cat for a click job (Mist or Oreo)
+    pickCatForJob: function (point) {
+      const nodes = document.querySelectorAll('[sitting-cat]');
+      let best = null;
+      let bestScore = Infinity;
+      const px = point ? point.x : 0;
+      const pz = point ? point.z : 0;
+      for (let i = 0; i < nodes.length; i++) {
+        const c = nodes[i].components['sitting-cat'];
+        if (!c || !c.pos) continue;
+        let score = (c.pos.x - px) * (c.pos.x - px) + (c.pos.z - pz) * (c.pos.z - pz);
+        if (c.state === 'jump' || c.state === 'jumpdown' || c.state === 'eyejump') score += 80;
+        if (c.trick === 'wand' && c._wandPhase === 'leap') score += 120;
+        if (c.trick === 'chase') score += 14;
+        if (score < bestScore) {
+          bestScore = score;
+          best = c;
+        }
+      }
+      return best || this;
+    },
+
+    sendCatJob: function (trick, point, spot) {
+      const cat = this.pickCatForJob(point || spot || this.pos);
+      if (!cat) return;
+      if (trick === 'chase') {
+        const mouseEl = document.querySelector('#house-mouse') || document.querySelector('[house-mouse]');
+        const mouse = mouseEl && mouseEl.components['house-mouse'];
+        if (mouse && mouse.state === 'hide' && mouse.dash) mouse.dash();
+        cat.startChase();
+        return;
+      }
+      if (trick === 'walk') {
+        cat.goTo(point);
+        return;
+      }
+      cat.startNamedTrick(trick);
+      if (spot) cat.trickTarget.copy(spot);
     },
 
     onFloorClick: function (evt) {
@@ -2053,31 +2505,57 @@
       );
       const raycaster = new THREE.Raycaster();
       raycaster.setFromCamera(pointer, this.el.sceneEl.camera);
-      const catMesh = this.el.getObject3D('mesh');
-      if (catMesh && raycaster.intersectObject(catMesh, true).length) return;
-      const nip = document.querySelector('#catnip-bag');
-      if (nip && nip.object3D && raycaster.intersectObject(nip.object3D, true).length) {
-        this.startNamedTrick('catnip');
+
+      // Don't steal clicks on either cat mesh
+      const catNodes = document.querySelectorAll('[sitting-cat]');
+      for (let i = 0; i < catNodes.length; i++) {
+        const mesh = catNodes[i].getObject3D('mesh');
+        if (mesh && raycaster.intersectObject(mesh, true).length) return;
+      }
+
+      // Closest interactive object wins
+      const jobs = [
+        { sel: '#food-bowl', trick: 'eat' },
+        { sel: '#food-tray', trick: 'eat' },
+        { sel: '#water-bowl', trick: 'drink' },
+        { sel: '#catnip-bag', trick: 'catnip' },
+        { sel: '#yarn', trick: 'yarn' },
+        { sel: '#cat-box', trick: 'box' },
+        { sel: '#cat-tree', trick: 'climb' },
+        { sel: '#scratch-post-a', trick: 'scratch', spot: SPOTS.postA },
+        { sel: '#scratch-post-b', trick: 'scratch', spot: SPOTS.postB },
+        { sel: '#goldfish-bowl', trick: 'fishwatch' },
+        { sel: '#fish-table', trick: 'fishwatch' },
+        { sel: '#play-rug', trick: 'carpetpaw' },
+        { sel: '#sofa-cushions', trick: 'cushionnap' },
+        { sel: '#house-mouse', trick: 'chase' },
+        { sel: '#mouse-hole', trick: 'chase' },
+        { sel: '#window-left', trick: 'birdwatch' },
+        { sel: '#window-right', trick: 'sunloaf' }
+      ];
+      let best = null;
+      let bestDist = Infinity;
+      for (let i = 0; i < jobs.length; i++) {
+        const job = jobs[i];
+        const el = document.querySelector(job.sel);
+        if (!el || !el.object3D) continue;
+        const hits = raycaster.intersectObject(el.object3D, true);
+        if (hits.length && hits[0].distance < bestDist) {
+          bestDist = hits[0].distance;
+          best = { job: job, point: hits[0].point };
+        }
+      }
+      if (best) {
+        const spot = best.job.spot || null;
+        const aim = spot ? spot.clone() : best.point.clone();
+        aim.y = 0;
+        this.sendCatJob(best.job.trick, aim, spot);
         return;
       }
+
+      // Wand is H / button only
       const wand = document.querySelector('#wand-toy');
-      const toy = wand && wand.components['wand-toy'];
-      const wandHit = wand && wand.object3D && raycaster.intersectObject(wand.object3D, true).length;
-      if (toy && (toy.held || toy.playing || toy.awaitDrag || toy.followMouse || wandHit)) {
-        toy.startPlay();
-        this.startNamedTrick('wand');
-        return;
-      }
-      const food = document.querySelector('#food-bowl');
-      if (food && food.object3D && raycaster.intersectObject(food.object3D, true).length) {
-        this.startNamedTrick('eat');
-        return;
-      }
-      const water = document.querySelector('#water-bowl');
-      if (water && water.object3D && raycaster.intersectObject(water.object3D, true).length) {
-        this.startNamedTrick('drink');
-        return;
-      }
+      if (wand && wand.object3D && raycaster.intersectObject(wand.object3D, true).length) return;
       const tv = document.querySelector('#news-tv');
       if (tv && tv.object3D && raycaster.intersectObject(tv.object3D, true).length) return;
 
@@ -2087,7 +2565,7 @@
       hit.x = THREE.MathUtils.clamp(hit.x, -3.4, 3.4);
       hit.z = THREE.MathUtils.clamp(hit.z, -3.2, 3.1);
       hit.y = 0;
-      this.goTo(hit);
+      this.sendCatJob('walk', hit, null);
     },
 
     goTo: function (target) {
@@ -2148,13 +2626,15 @@
       const dt = Math.min(delta / 1000, 0.05);
       const t = time / 1000;
       this.stateTime += dt;
-      this.maybeChaseMouse();
+      this.maybeChaseMouse(dt);
+      this.maybeJoinWand(dt);
       this.detectWave(dt);
       this.tickTemper(dt);
       this.maybeGoSit(dt);
       this.updateState(dt, t);
       this.poseBody(t);
       this.animateLife(dt, t);
+      this.updateNameIntro(dt);
       this.updateHud();
     },
 
@@ -2164,13 +2644,14 @@
       } else if (this.state === 'wander') {
         this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0, 6, dt);
         this.gait = 'walk';
-        this.walkSpeed = 0.62;
+        this.walkSpeed = 0.55 * ((this.traits && this.traits.walkMul) || 1);
         this.walkPhase += dt * 6.2;
-        const x = Math.sin(t * 0.55) * 0.95;
-        const z = -1.2 + Math.cos(t * 0.28) * 0.35;
+        const x = Math.sin(t * 0.55 + this.wanderPhase) * 0.95 + this.wanderBiasX;
+        const z = -1.2 + Math.cos(t * 0.28 + this.wanderPhase * 0.5) * 0.35 + (this.isTuxedo ? -0.25 : 0);
         this.yaw = Math.atan2(x - this.pos.x, z - this.pos.z);
         this.pos.set(x, 0, z);
-        if (this.leftLap && this.stateTime > 3.5) this.pickTrick(false);
+        this.nudgeOffBuddy(0.72);
+        if (this.stateTime > (this.leftLap ? 2.2 : 4.5)) this.pickTrick(false);
       } else if (this.state === 'approach') {
         this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0, 6, dt);
         this.gait = 'trot';
@@ -2201,7 +2682,7 @@
         this.yaw = Math.atan2(this.walkTarget.x - this.pos.x, this.walkTarget.z - this.pos.z);
         if (u >= 1) {
           if (this.calledToLap) this.setState('approach');
-          else if (this.trick === 'chase') this.setState('trick');
+          else if (this.trick === 'chase' || this.trick === 'flee' || this.trick === 'chasebuddy' || this.trick === 'wrestle' || this.trick === 'batbuddy' || this.trick === 'groombuddy' || this.trick === 'starebuddy' || this.trick === 'fight') this.setState('trick');
           else this.setState('walkto');
         }
       } else if (this.state === 'walkto') {
@@ -2217,82 +2698,285 @@
       } else if (this.state === 'idle') {
         this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0.2, 3, dt);
         this.pos.y = 0;
-        if (this.stateTime > 1.2) this.pickTrick(false);
+        if (this.stateTime > 0.55) this.pickTrick(false);
       } else if (this.state === 'trick') {
         this.runTrick(dt, t);
       } else {
         this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 1, 5, dt);
         this.pos.lerp(this.lapPos, 1 - Math.exp(-8 * dt));
         this.yaw = THREE.MathUtils.damp(this.yaw, 0, 6, dt);
-        if (!this.petting && this.stateTime > 45) {
-          if (Math.random() < 0.4) this.pickTrick(true);
-          else this.leaveLap(SPOTS.rug);
+        if (!this.petting && this.stateTime > 22) {
+          if (Math.random() < 0.62) this.pickTrick(true);
+          else { this.occupySpot(SPOTS.rug, TMP_V1); this.leaveLap(TMP_V1); }
         }
       }
 
+      this.groundIfNeeded();
+      this.separateFromBuddy();
       this.el.object3D.position.copy(this.pos);
       this.el.object3D.rotation.set(0, this.yaw, 0);
     },
 
+    separateFromBuddy: function () {
+      const buddy = this.getBuddy();
+      if (!buddy || !buddy.pos) return;
+      // Lap sits keep their seat; don't shove the floor cat out from under the lap XZ
+      const meOnLap = this.state === 'sit' && this.pos.y > 0.35;
+      const buddyOnLap = buddy.state === 'sit' && buddy.pos.y > 0.35;
+      if (meOnLap || buddyOnLap) return;
+
+      const closePlay = this.trick === 'wrestle' || this.trick === 'groombuddy' || this.trick === 'batbuddy'
+        || this.trick === 'fight' || buddy.trick === 'wrestle' || buddy.trick === 'groombuddy'
+        || buddy.trick === 'batbuddy' || buddy.trick === 'fight';
+      // Room enough that chubby Oreo + Mist never read as one stacked cat
+      const minDist = closePlay ? 0.32 : ((this.isTuxedo || buddy.isTuxedo) ? 0.72 : 0.62);
+      this.nudgeOffBuddy(minDist);
+    },
+
+    // Push this cat away from buddy on XZ until at least minDist apart
+    nudgeOffBuddy: function (minDist) {
+      const buddy = this.getBuddy();
+      if (!buddy || !buddy.pos) return false;
+      TMP_V1.set(this.pos.x - buddy.pos.x, 0, this.pos.z - buddy.pos.z);
+      let dist = TMP_V1.length();
+      if (dist >= minDist) return false;
+      if (dist < 1e-4) {
+        // Stable opposite directions so they don't fight the same vector
+        TMP_V1.set(this.data.primary ? 1 : -1, 0, this.data.primary ? 0.4 : -0.4);
+        dist = TMP_V1.length();
+      }
+      TMP_V1.multiplyScalar(1 / dist);
+      const push = minDist - dist;
+      this.pos.x += TMP_V1.x * push;
+      this.pos.z += TMP_V1.z * push;
+      this.pos.x = THREE.MathUtils.clamp(this.pos.x, -3.4, 3.4);
+      this.pos.z = THREE.MathUtils.clamp(this.pos.z, -3.2, 3.05);
+      if (this.pos.y < 0.25) this.pos.y = 0;
+      return true;
+    },
+
+    // Shared toys/bowls: each cat gets a side offset so they don't stand in the same pixel
+    occupySpot: function (base, out) {
+      out.copy(base);
+      const side = this.data.primary ? -1 : 1;
+      out.x += side * 0.48;
+      out.z += side * 0.22;
+      const buddy = this.getBuddy();
+      if (buddy && buddy.pos && buddy.pos.y < 0.35) {
+        const dx = out.x - buddy.pos.x;
+        const dz = out.z - buddy.pos.z;
+        if (dx * dx + dz * dz < 0.4 * 0.4) {
+          out.x += side * 0.45;
+          out.z += side * 0.2;
+        }
+      }
+      out.x = THREE.MathUtils.clamp(out.x, -3.4, 3.4);
+      out.z = THREE.MathUtils.clamp(out.z, -3.2, 3.05);
+      return out;
+    },
+
+    groundIfNeeded: function () {
+      const aerial = this.state === 'jump' || this.state === 'jumpdown' || this.state === 'eyejump'
+        || (this.state === 'trick' && (this.trick === 'climb' || this.trick === 'cushionnap' || (this.trick === 'wand' && this._wandPhase === 'leap') || this.trick === 'pounce' || this._climbHop));
+      if (aerial) return;
+      if (this.state === 'sit') {
+        // Real lap sit stays up; fake/stranded sits get planted
+        if (this.pos.distanceTo(this.lapPos) > 0.55) {
+          this.pos.y = 0;
+          if (this.stateTime > 0.2) this.setState('idle');
+        }
+        return;
+      }
+      // Always plant when not intentionally airborne (old <0.45 left Oreo floating at cushion/lap height)
+      this.pos.y = 0;
+    },
+
     stepToward: function (target, speed, dt, done) {
-      TMP_V2.copy(target).sub(this.pos);
+      // Aim at target, but never into the buddy's personal bubble
+      TMP_V3.copy(target);
+      TMP_V3.y = 0;
+      const buddy = this.getBuddy();
+      if (buddy && buddy.pos && buddy.pos.y < 0.35) {
+        const bdx = TMP_V3.x - buddy.pos.x;
+        const bdz = TMP_V3.z - buddy.pos.z;
+        if (bdx * bdx + bdz * bdz < 0.55 * 0.55) {
+          const side = this.data.primary ? -1 : 1;
+          TMP_V3.x = buddy.pos.x + side * 0.65;
+          TMP_V3.z = buddy.pos.z + side * 0.2;
+        }
+      }
+      TMP_V2.copy(TMP_V3).sub(this.pos);
       TMP_V2.y = 0;
       const dist = TMP_V2.length();
       if (dist < 0.08) {
-        this.pos.x = target.x;
-        this.pos.z = target.z;
+        this.pos.x = TMP_V3.x;
+        this.pos.z = TMP_V3.z;
         this.pos.y = 0;
+        this.nudgeOffBuddy(0.62);
         if (done) done();
         return true;
       }
       TMP_V2.multiplyScalar(Math.min(1, (speed * dt) / dist));
       this.pos.add(TMP_V2);
       this.pos.y = 0;
-      this.yaw = Math.atan2(target.x - this.pos.x, target.z - this.pos.z);
+      this.yaw = Math.atan2(TMP_V3.x - this.pos.x, TMP_V3.z - this.pos.z);
+      this.nudgeOffBuddy(0.55);
       return false;
     },
 
     stepToward3D: function (target, speed, dt, done) {
-      TMP_V2.copy(target).sub(this.pos);
-      const dist = TMP_V2.length();
-      if (dist < 0.1) {
+      // Walk on a surface: move horizontally at target height, hop vertically when needed.
+      const dx = target.x - this.pos.x;
+      const dz = target.z - this.pos.z;
+      const horiz = Math.hypot(dx, dz);
+      const dy = target.y - this.pos.y;
+
+      if (this._climbHop) {
+        this._hopT += dt;
+        const dur = 0.32 + Math.min(0.35, Math.abs(this.jumpLand.y - this.jumpFrom.y) * 0.28);
+        const u = Math.min(1, this._hopT / dur);
+        this.pos.x = THREE.MathUtils.lerp(this.jumpFrom.x, this.jumpLand.x, u);
+        this.pos.z = THREE.MathUtils.lerp(this.jumpFrom.z, this.jumpLand.z, u);
+        this.pos.y = THREE.MathUtils.lerp(this.jumpFrom.y, this.jumpLand.y, u) + Math.sin(u * Math.PI) * Math.min(0.16, Math.abs(this.jumpLand.y - this.jumpFrom.y) * 0.4 + 0.04);
+        this.yaw = Math.atan2(this.jumpLand.x - this.jumpFrom.x, this.jumpLand.z - this.jumpFrom.z);
+        this.walkPhase += dt * 10;
+        if (u >= 1) {
+          this.pos.copy(this.jumpLand);
+          this._climbHop = false;
+          if (done) done();
+          return true;
+        }
+        return false;
+      }
+
+      if (Math.abs(dy) > 0.1 && horiz < 0.22) {
+        this._climbHop = true;
+        this._hopT = 0;
+        this.jumpFrom.copy(this.pos);
+        this.jumpLand.copy(target);
+        return false;
+      }
+
+      if (horiz < 0.08 && Math.abs(dy) < 0.1) {
         this.pos.copy(target);
         if (done) done();
         return true;
       }
-      TMP_V2.multiplyScalar(Math.min(1, (speed * dt) / dist));
-      this.pos.add(TMP_V2);
-      this.yaw = Math.atan2(target.x - this.pos.x, target.z - this.pos.z);
+
+      if (horiz >= 0.08) {
+        const step = Math.min(1, (speed * dt) / horiz);
+        this.pos.x += dx * step;
+        this.pos.z += dz * step;
+        this.pos.y = THREE.MathUtils.damp(this.pos.y, target.y, 12, dt);
+        this.yaw = Math.atan2(dx, dz);
+        this.walkPhase += dt * (8 + speed);
+      } else if (Math.abs(dy) > 0.1) {
+        this._climbHop = true;
+        this._hopT = 0;
+        this.jumpFrom.copy(this.pos);
+        this.jumpLand.copy(target);
+      }
       return false;
     },
 
+    playgroundBusy: function () {
+      const busy = ['climb', 'post', 'box', 'yarn', 'scratch', 'wand', 'catnip', 'eat', 'drink', 'chasebuddy', 'wrestle', 'flee', 'batbuddy', 'groombuddy', 'starebuddy', 'fishwatch'];
+      return this.state === 'trick' && busy.indexOf(this.trick) !== -1;
+    },
+
+    maybeJoinWand: function (dt) {
+      const toyEl = document.querySelector('#wand-toy');
+      const toy = toyEl && toyEl.components['wand-toy'];
+      if (!toy || !toy.held) return;
+      if (this.trick === 'wand' && (this.state === 'trick' || this.state === 'jumpdown')) return;
+      if (this.petting || this.strokeHold > 0.35) return;
+      if (this.calledToLap || this.state === 'sit' || this.state === 'approach' || this.state === 'jump') return;
+      if (this.trick === 'wand' && this._wandPhase === 'leap') return;
+      this._wandNotice = (this._wandNotice || 0) + dt;
+      const Tw = this.traits || this.buildTraits();
+      if (this._wandNotice < (2.1 - Tw.huntDrive * 1.2)) return;
+      if (Math.random() > 0.35 + Tw.huntDrive * 0.6) { this._wandNotice *= 0.5; return; }
+      this._wandNotice = 0;
+      // Both cats can hunt the fluff when the wand is out
+      this.startNamedTrick('wand');
+    },
+
+    buddyChasingMouse: function () {
+      const buddy = this.getBuddy();
+      return !!(buddy && buddy.trick === 'chase' && (buddy.state === 'trick' || buddy.state === 'jumpdown' || buddy.wantChase));
+    },
+
+    canClaimMouse: function () {
+      if (this.buddyChasingMouse()) return false;
+      const scene = this.el.sceneEl;
+      if (scene._mouseHunter && scene._mouseHunter !== this && scene._mouseHunter.trick === 'chase') return false;
+      const buddy = this.getBuddy();
+      const prey = this.mousePos();
+      if (!buddy || !prey) return true;
+      const d0 = this.pos.distanceToSquared(prey);
+      const d1 = buddy.pos.distanceToSquared(prey);
+      // Closer cat gets the hunt; Mist wins ties
+      if (Math.abs(d0 - d1) < 0.04) return !!this.data.primary;
+      return d0 <= d1;
+    },
+
     onMouseDash: function () {
+      if ((this.mouseCool || 0) > 0.5) return;
+      if (this.petting || this.strokeHold > 0.35) return;
+      if (this.calledToLap || this.state === 'sit' || this.state === 'approach' || this.state === 'jump') return;
+      if (this.trick === 'wand' && this.state === 'trick' && this._wandPhase === 'leap') return;
+      if (!this.canClaimMouse()) return;
       this.startChase();
     },
 
-    maybeChaseMouse: function () {
+    maybeChaseMouse: function (dt) {
+      this.mouseCool = Math.max(0, (this.mouseCool || 0) - dt);
       const prey = this.mousePos();
       if (!prey) {
         this.wantChase = false;
+        if (this.el.sceneEl._mouseHunter === this) this.el.sceneEl._mouseHunter = null;
         return;
       }
       if (this.trick === 'chase' && (this.state === 'trick' || this.state === 'jumpdown')) return;
-      if (this.trick === 'wand' && this.state === 'trick') return;
+      if (this.trick === 'wand' && this.state === 'trick' && this._wandPhase === 'leap') return;
       if (this.petting || this.strokeHold > 0.35) return;
       if (this.calledToLap || this.state === 'sit' || this.state === 'approach') return;
       if (this.state === 'jump' || this.state === 'jumpdown') {
-        this.wantChase = true;
+        if (this.wantChase) return;
+        return;
+      }
+      if (this.wantChase) {
+        if (!this.canClaimMouse() && this.el.sceneEl._mouseHunter !== this) {
+          this.wantChase = false;
+          return;
+        }
+        this.startChase();
+        return;
+      }
+      this.mouseCheck = (this.mouseCheck || 0) + dt;
+      const Th = this.traits || this.buildTraits();
+      if (this.mouseCheck < (0.85 - Th.huntDrive * 0.4)) return;
+      this.mouseCheck = 0;
+      if ((this.mouseCool || 0) > 0) return;
+      if (this.state === 'trick' && this.trick === 'chase') return;
+      if (!this.canClaimMouse()) return;
+      // Mist sometimes watches instead of committing; Oreo almost always goes
+      if (Math.random() > 0.25 + Th.huntDrive * 0.7) {
+        this.mouseCool = 1.2 + Math.random() * 1.5;
         return;
       }
       this.startChase();
     },
 
     startChase: function () {
+      if (this.buddyChasingMouse() && this.el.sceneEl._mouseHunter !== this) return;
       const prey = this.mousePos() || SPOTS.hole;
       this.wantChase = false;
       this.userWalk = false;
       this.petting = false;
       this.trick = 'chase';
+      this.el.sceneEl._mouseHunter = this;
+      this.mouseCool = 5 + Math.random() * 4;
       if (this.state === 'jump' || this.state === 'jumpdown') {
         this.wantChase = true;
         return;
@@ -2322,21 +3006,147 @@
     },
 
     pickTrick: function (onLap) {
+      const T = this.traits || this.buildTraits();
       const mood = this.mood || 'sweet';
-      let floor = ['loaf', 'stretch', 'groom', 'flop', 'stare', 'pounce', 'sleep', 'birdwatch', 'scratch', 'roll', 'box', 'sunloaf', 'yarn', 'post', 'eyecontact', 'liplick', 'eat', 'drink', 'belly', 'slowblink', 'tilt', 'blep', 'sniff', 'fishwatch', 'fishwatch', 'carpetpaw', 'carpetpaw', 'tummyup', 'tailflap', 'catnip'];
-      let lap = ['knead', 'groom', 'sleep', 'headbutt', 'stretch', 'loaf', 'eyecontact', 'liplick', 'slowblink', 'tilt', 'blep', 'belly', 'tummyup', 'tailflap'];
-      if (mood === 'chaos') {
-        floor = floor.concat(['zoom', 'zoom', 'zoom', 'climb', 'climb', 'climb', 'catnip', 'catnip', 'fishwatch', 'pounce', 'carpetpaw']);
-        lap = lap.concat(['belly', 'tummyup', 'zoom', 'climb', 'fishwatch']);
-      } else if (mood === 'spicy') {
-        floor = floor.concat(['zoom', 'climb', 'fishwatch', 'carpetpaw', 'stare', 'tailflap', 'eat']);
-        lap = lap.concat(['tailflap', 'stare', 'tilt', 'belly']);
-      } else {
-        floor = floor.concat(['loaf', 'slowblink', 'eyecontact', 'eat', 'drink', 'knead']);
-        lap = lap.concat(['knead', 'knead', 'slowblink', 'eyecontact', 'loaf', 'headbutt']);
+      const buddy = this.getBuddy();
+      const buddyNapping = !!(buddy && (buddy._napping || buddy.trick === 'cushionnap'));
+
+      if (!onLap && buddyNapping && Math.random() < T.socialDrive * 0.7) {
+        // Oreo pokes sleeping Mist; Mist may stare or groom a napping Oreo
+        const poke = this.weightedPick([
+          { w: T.playDrive, items: ['batbuddy', 'chasebuddy', 'wrestle', 'wrestle'] },
+          { w: T.stareDrive, items: ['starebuddy', 'stare'] },
+          { w: T.groomDrive, items: ['groombuddy', 'groom'] }
+        ]);
+        this.startNamedTrick(poke, false);
+        return;
       }
-      const list = onLap ? lap : floor;
-      this.startNamedTrick(list[Math.floor(Math.random() * list.length)], onLap);
+
+      // Play together often when both are free on the floor
+      if (!onLap && buddy && buddy.pos && buddy.pos.y < 0.35
+          && (buddy.state === 'idle' || buddy.state === 'wander' || buddy.state === 'trick')
+          && Math.random() < 0.18 + T.socialDrive * 0.28) {
+        const duo = this.weightedPick([
+          { w: T.playDrive + 0.4, items: ['chasebuddy', 'chasebuddy', 'wrestle', 'batbuddy'] },
+          { w: T.groomDrive, items: ['groombuddy', 'starebuddy'] },
+          { w: 0.25, items: ['fight'] }
+        ]);
+        this.startNamedTrick(duo, false);
+        return;
+      }
+
+      if (!onLap && this.napUrge > 0.78 && Math.random() < T.napDrive * 0.4) {
+        this.napUrge = 0.15;
+        this.startNamedTrick(this.weightedPick([
+          { w: T.napDrive, items: ['cushionnap', 'sleep', 'loaf'] },
+          { w: T.watchDrive * 0.4, items: ['sunloaf', 'loaf'] }
+        ]), false);
+        return;
+      }
+
+      if (!onLap && this.playUrge > 0.55 && Math.random() < T.playDrive * 0.7) {
+        this.startNamedTrick(this.weightedPick([
+          { w: T.playDrive, items: ['zoom', 'pounce', 'yarn', 'carpetpaw', 'box'] },
+          { w: T.socialDrive + 0.35, items: ['chasebuddy', 'wrestle', 'batbuddy', 'chasebuddy'] },
+          { w: T.climbDrive, items: ['climb', 'post', 'box'] },
+          { w: T.huntDrive, items: ['yarn', 'catnip', 'carpetpaw'] }
+        ]), false);
+        return;
+      }
+
+      if (!onLap && Math.random() < 0.04 + T.socialDrive * 0.06) {
+        this.startNamedTrick('fight', false);
+        return;
+      }
+
+      const calm = [
+        { w: T.groomDrive, items: ['groom', 'groom', 'slowblink', 'liplick'] },
+        { w: T.stareDrive, items: ['stare', 'eyecontact', 'tilt', 'tailflap'] },
+        { w: T.watchDrive, items: ['fishwatch', 'fishwatch', 'birdwatch', 'sniff'] },
+        { w: T.napDrive, items: ['loaf', 'sleep', 'sunloaf', 'belly'] },
+        { w: T.foodDrive, items: ['eat', 'drink', 'sniff'] },
+        { w: 0.35, items: ['stretch', 'flop', 'roll', 'tummyup'] }
+      ];
+      const lively = [
+        { w: T.playDrive, items: ['zoom', 'pounce', 'yarn', 'carpetpaw', 'box'] },
+        { w: T.climbDrive, items: ['climb', 'climb', 'post', 'scratch', 'box'] },
+        { w: T.socialDrive, items: ['chasebuddy', 'wrestle', 'batbuddy', 'starebuddy', 'groombuddy'] },
+        { w: T.huntDrive, items: ['yarn', 'pounce', 'carpetpaw', 'catnip'] }
+      ];
+      const lapCalm = [
+        { w: T.groomDrive, items: ['knead', 'knead', 'groom', 'slowblink', 'headbutt'] },
+        { w: T.stareDrive, items: ['eyecontact', 'tilt', 'tailflap'] },
+        { w: T.napDrive, items: ['sleep', 'loaf', 'belly'] },
+        { w: 0.4, items: ['stretch', 'tummyup'] }
+      ];
+      const lapLively = [
+        { w: T.playDrive, items: ['tummyup', 'roll', 'belly', 'zoom'] },
+        { w: T.climbDrive * 0.5, items: ['stretch', 'tailflap'] },
+        { w: T.stareDrive, items: ['stare', 'tilt'] }
+      ];
+
+      let bags = onLap ? lapCalm.slice() : calm.slice();
+      if (mood === 'chaos') bags = bags.concat(lively).concat(onLap ? lapLively : lively);
+      else if (mood === 'spicy') {
+        bags = bags.concat([
+          { w: T.stareDrive * 1.4, items: ['stare', 'tailflap', 'tilt'] },
+          { w: T.climbDrive, items: ['post', 'scratch', 'climb'] },
+          { w: T.playDrive * 0.7, items: ['zoom', 'yarn'] }
+        ]);
+        if (onLap) bags = bags.concat(lapLively);
+      } else {
+        bags = bags.concat([
+          { w: T.groomDrive * 1.2, items: ['groom', 'slowblink', 'eyecontact', 'knead'] },
+          { w: T.watchDrive, items: ['fishwatch', 'birdwatch'] }
+        ]);
+      }
+
+      // Playground pull — Mist prefers lookout posts; Oreo prefers yarn/box chaos
+      if (!onLap && Math.random() < 0.28 + T.climbDrive * 0.25 + T.playDrive * 0.15) {
+        const park = this.weightedPick([
+          { w: T.climbDrive, items: ['climb', 'climb', 'post', 'post', 'scratch'] },
+          { w: T.playDrive, items: ['box', 'yarn', 'yarn', 'carpetpaw'] },
+          { w: T.watchDrive, items: ['post', 'birdwatch'] }
+        ]);
+        this.startNamedTrick(park, false);
+        return;
+      }
+
+      if (onLap && Math.random() < 0.12 + T.playDrive * 0.12) {
+        this.startNamedTrick(this.weightedPick(lapLively.concat(lapCalm)), true);
+        return;
+      }
+
+      this.startNamedTrick(this.weightedPick(bags), onLap);
+    },
+
+    getBuddy: function () {
+      const nodes = document.querySelectorAll('[sitting-cat]');
+      for (let i = 0; i < nodes.length; i++) {
+        if (nodes[i] !== this.el) {
+          const c = nodes[i].components['sitting-cat'];
+          if (c) return c;
+        }
+      }
+      return null;
+    },
+
+    joinBuddyPlay: function (kind, lead) {
+      if (this.state === 'jump' || this.state === 'approach' || this.state === 'eyejump') return false;
+      if (this.state === 'sit' || this.pos.y > 0.3) {
+        const away = TMP_V1.copy(this.pos);
+        away.y = 0;
+        away.x += (Math.random() - 0.5) * 0.4;
+        this.leaveLap(away);
+      }
+      this._buddy = lead;
+      this._playRole = 'react';
+      if (kind === 'chasebuddy') this.trick = 'flee';
+      else this.trick = kind;
+      this.userWalk = false;
+      this.calledToLap = false;
+      this.setState('trick');
+      return true;
     },
 
     startNamedTrick: function (name, onLap) {
@@ -2346,25 +3156,35 @@
       this.climbIndex = 0;
       this._climbLook = false;
       this.nipPhase = 0;
-      if (this.trick === 'box') this.trickTarget.copy(SPOTS.box);
-      else if (this.trick === 'sunloaf') this.trickTarget.copy(SPOTS.sun);
-      else if (this.trick === 'yarn' || this.trick === 'pounce') this.trickTarget.copy(SPOTS.yarn);
+      if (this.trick === 'box') this.occupySpot(SPOTS.box, this.trickTarget);
+      else if (this.trick === 'sunloaf') this.occupySpot(SPOTS.sun, this.trickTarget);
+      else if (this.trick === 'yarn' || this.trick === 'pounce') this.occupySpot(SPOTS.yarn, this.trickTarget);
       else if (this.trick === 'birdwatch') this.trickTarget.set(-1.65, 0, -2.55);
       else if (this.trick === 'zoom') this.randomFloor(this.trickTarget);
       else if (this.trick === 'climb') this.trickTarget.copy(SPOTS.climb);
-      else if (this.trick === 'post') this.trickTarget.copy(Math.random() < 0.5 ? SPOTS.postA : SPOTS.postB);
+      else if (this.trick === 'post' || this.trick === 'scratch') this.occupySpot(Math.random() < 0.5 ? SPOTS.postA : SPOTS.postB, this.trickTarget);
       else if (this.trick === 'eyecontact') this.trickTarget.set(0, 0, -0.55);
-      else if (this.trick === 'eat') this.trickTarget.copy(SPOTS.food);
-      else if (this.trick === 'drink') this.trickTarget.copy(SPOTS.water);
+      else if (this.trick === 'eat') this.occupySpot(SPOTS.food, this.trickTarget);
+      else if (this.trick === 'drink') this.occupySpot(SPOTS.water, this.trickTarget);
       else if (this.trick === 'catnip') {
-        this.trickTarget.copy(SPOTS.nip);
+        this.occupySpot(SPOTS.nip, this.trickTarget);
         this.nipPhase = 0;
         const bag = document.querySelector('#catnip-bag');
         const nip = bag && bag.components['catnip-bag'];
         if (nip && nip.resetBag) nip.resetBag();
-      } else if (this.trick === 'fishwatch') this.trickTarget.copy(SPOTS.fish);
-      else if (this.trick === 'carpetpaw' || this.trick === 'tummyup' || this.trick === 'tailflap') this.trickTarget.copy(SPOTS.rug);
-      else if (this.trick === 'wand') {
+      } else if (this.trick === 'fishwatch') this.occupySpot(SPOTS.fish, this.trickTarget);
+      else if (this.trick === 'carpetpaw' || this.trick === 'tummyup' || this.trick === 'tailflap') this.occupySpot(SPOTS.rug, this.trickTarget);
+      else if (this.trick === 'cushionnap' || (this.trick === 'sleep' && !onLap)) {
+        let idx = Math.floor(Math.random() * CUSHION_SPOTS.length);
+        const other = this.getBuddy();
+        if (other && (other._napping || other.trick === 'cushionnap')) {
+          const d0 = CUSHION_SPOTS[0].distanceTo(other.pos);
+          const d1 = CUSHION_SPOTS[1].distanceTo(other.pos);
+          idx = d0 < d1 ? 1 : 0;
+        }
+        this.trickTarget.copy(CUSHION_SPOTS[idx]);
+        this._napping = true;
+      } else if (this.trick === 'wand') {
         this.trickTarget.set(0.05, 0, -0.95);
         this._wandPhase = 'chase';
         this._wandTimer = 0;
@@ -2372,7 +3192,17 @@
         this._wandDidGrab = false;
       }
       if (this.trick === 'pounce') this.jumpFrom.copy(this.pos);
-      const leave = ['box', 'sunloaf', 'yarn', 'zoom', 'pounce', 'birdwatch', 'climb', 'post', 'chase', 'eat', 'drink', 'catnip', 'wand', 'fishwatch', 'carpetpaw'];
+      const duo = ['chasebuddy', 'wrestle', 'groombuddy', 'starebuddy', 'batbuddy', 'fight'];
+      if (duo.indexOf(this.trick) !== -1) {
+        const buddy = this.getBuddy();
+        this._buddy = buddy;
+        this._playRole = 'lead';
+        if (buddy) buddy.joinBuddyPlay(this.trick, this);
+        else {
+          this.trick = this.isClown ? 'zoom' : 'stare';
+        }
+      }
+      const leave = ['box', 'sunloaf', 'yarn', 'zoom', 'pounce', 'birdwatch', 'climb', 'post', 'scratch', 'chase', 'eat', 'drink', 'catnip', 'wand', 'fishwatch', 'carpetpaw', 'chasebuddy', 'wrestle', 'batbuddy', 'cushionnap', 'fight'];
       if (onLap && leave.indexOf(this.trick) !== -1) {
         this.leaveLap(this.trickTarget);
         return;
@@ -2381,7 +3211,17 @@
     },
 
     randomFloor: function (out) {
-      out.set((Math.random() - 0.5) * 3.2, 0, -0.6 - Math.random() * 2.2);
+      const buddy = this.getBuddy();
+      for (let i = 0; i < 8; i++) {
+        out.set((Math.random() - 0.5) * 3.2, 0, -0.6 - Math.random() * 2.2);
+        if (!buddy || !buddy.pos) return;
+        const dx = out.x - buddy.pos.x;
+        const dz = out.z - buddy.pos.z;
+        if (dx * dx + dz * dz > 0.75 * 0.75) return;
+      }
+      // Last resort: park beside buddy instead of on top
+      const side = this.data.primary ? -1 : 1;
+      out.set(buddy.pos.x + side * 0.8, 0, buddy.pos.z + side * 0.35);
     },
 
     mousePos: function () {
@@ -2420,7 +3260,15 @@
         this.runCarpetManner(dt, t, name);
         return;
       }
-      const moving = name === 'zoom' || name === 'box' || name === 'sunloaf' || name === 'yarn' || name === 'birdwatch' || name === 'post' || name === 'eat' || name === 'drink';
+      if (name === 'cushionnap') {
+        this.runCushionNap(dt, t);
+        return;
+      }
+      if (name === 'chasebuddy' || name === 'flee' || name === 'wrestle' || name === 'groombuddy' || name === 'starebuddy' || name === 'batbuddy' || name === 'fight') {
+        this.runBuddyPlay(dt, t, name);
+        return;
+      }
+      const moving = name === 'zoom' || name === 'box' || name === 'sunloaf' || name === 'yarn' || name === 'birdwatch' || name === 'post' || name === 'scratch' || name === 'eat' || name === 'drink';
       const arrived = this.pos.distanceTo(this.trickTarget) < 0.12;
       if (name === 'zoom') {
         this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0, 8, dt);
@@ -2462,7 +3310,7 @@
       const sitish = name === 'loaf' || name === 'groom' || name === 'sleep' || name === 'stare' || name === 'birdwatch' || name === 'scratch' || name === 'box' || name === 'sunloaf' || name === 'knead' || name === 'headbutt' || name === 'post' || name === 'liplick' || name === 'eat' || name === 'drink' || name === 'slowblink' || name === 'tilt' || name === 'blep' || name === 'sniff';
       this.sitBlend = THREE.MathUtils.damp(this.sitBlend, name === 'belly' || name === 'roll' ? 0.35 : (sitish ? 0.92 : 0.2), 5, dt);
       if (name === 'box') this.pos.y = 0.08;
-      else if (this.pos.y < 0.3 && this.state !== 'sit') this.pos.y = 0;
+      else if (this.state !== 'sit') this.pos.y = 0;
       if (name === 'liplick' && this.stateTime > 0.4 && this.stateTime < 1.6) this.lick = 1;
       if (name === 'blep') this.lick = 0.7;
       if ((name === 'eat' || name === 'drink') && arrived) {
@@ -2482,67 +3330,63 @@
       }
       if (name === 'stare') this.yaw = THREE.MathUtils.damp(this.yaw, this.yaw + Math.sin(t * 0.2) * 0.002, 2, dt);
 
-      const hold = name === 'sleep' || name === 'sunloaf' || name === 'belly' ? 6.5 : name === 'eat' || name === 'drink' ? 4.5 : name === 'box' || name === 'birdwatch' ? 5.8 : name === 'post' ? 3.8 : name === 'stare' ? 4.2 : 3.2;
+      const hold = name === 'sleep' || name === 'sunloaf' || name === 'belly' ? 6.5 : name === 'eat' || name === 'drink' ? 4.5 : name === 'box' || name === 'birdwatch' ? 5.8 : name === 'post' || name === 'scratch' ? 4.6 : name === 'climb' ? 0 : name === 'stare' ? 4.2 : 3.2;
       if (this.stateTime > hold) this.finishTrick();
     },
 
     runClimb: function (dt) {
       this.gait = 'walk';
+      this.sitBlend = THREE.MathUtils.damp(this.sitBlend, this._climbLook ? 0.7 : 0.05, 6, dt);
       if (this.climbIndex === 0) {
-        this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0, 6, dt);
+        // Walk on the floor to the tree base, then hop onto the first pad
+        TMP_V1.set(-3.4, 0, -2.55);
         this.walkPhase += dt * 7;
-        if (this.stepToward(SPOTS.climb, 0.95, dt)) {
-          this.jumpFrom.copy(this.pos);
+        if (this.stepToward(TMP_V1, 0.95, dt)) {
           this.climbIndex = 1;
+          this._climbHop = false;
           this.stateTime = 0;
         }
         return;
       }
-      if (this.climbIndex === 1) {
-        const u = Math.min(1, this.stateTime / 0.55);
-        this.pos.lerpVectors(this.jumpFrom, CLIMB_PATH[0], u);
-        this.pos.y = THREE.MathUtils.lerp(this.jumpFrom.y, CLIMB_PATH[0].y, u) + Math.sin(u * Math.PI) * 0.22;
-        if (u >= 1) {
-          this.climbIndex = 2;
-          this.stateTime = 0;
-        }
-        return;
-      }
-      if (this.climbIndex >= 2 && this.climbIndex < 2 + CLIMB_PATH.length) {
-        const dest = CLIMB_PATH[this.climbIndex - 2];
-        const lookout = dest.z < -2.9 && Math.abs(dest.x) < 0.2;
+      if (this.climbIndex >= 1 && this.climbIndex <= CLIMB_PATH.length) {
+        const dest = CLIMB_PATH[this.climbIndex - 1];
+        const lookout = dest.z < -2.95 && Math.abs(dest.x) < 0.25 && dest.y > 2.4;
         if (lookout && this.pos.distanceTo(dest) < 0.12 && !this._climbLook) {
           this._climbLook = true;
           this._climbLookT = 0;
         }
         if (this._climbLook) {
           this._climbLookT += dt;
-          this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0.75, 5, dt);
           this.yaw = THREE.MathUtils.damp(this.yaw, Math.PI, 4, dt);
-          if (this._climbLookT > 2.2) {
+          if (this._climbLookT > 1.8) {
             this._climbLook = false;
             this.climbIndex += 1;
           }
           return;
         }
-        this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0, 6, dt);
-        this.walkPhase += dt * 8;
-        if (this.stepToward3D(dest, 0.85, dt)) {
+        if (this.stepToward3D(dest, dest.y > 2.4 ? 0.7 : 0.8, dt)) {
           this.climbIndex += 1;
-          if (this.climbIndex >= 2 + CLIMB_PATH.length || this.stateTime > 18) {
+          if (this.climbIndex > CLIMB_PATH.length) {
             this.jumpFrom.copy(this.pos);
-            this.jumpLand.set(this.pos.x * 0.55, 0, this.pos.z * 0.45);
-            this.jumpLand.y = 0;
+            this.jumpLand.set(THREE.MathUtils.clamp(this.pos.x * 0.7, -3.2, 3.2), 0, THREE.MathUtils.clamp(this.pos.z * 0.5, -3.0, 2.5));
             this.climbIndex = 99;
+            this._climbHop = false;
             this.stateTime = 0;
           }
         }
         return;
       }
-      const u = Math.min(1, this.stateTime / 0.55);
-      this.pos.lerpVectors(this.jumpFrom, this.jumpLand, u);
-      this.pos.y = THREE.MathUtils.lerp(this.jumpFrom.y, 0, u) + Math.sin(u * Math.PI) * 0.24;
-      if (u >= 1) this.finishTrick();
+      // Hop down to the floor
+      this._climbHop = false;
+      const u = Math.min(1, this.stateTime / 0.6);
+      this.pos.x = THREE.MathUtils.lerp(this.jumpFrom.x, this.jumpLand.x, u);
+      this.pos.z = THREE.MathUtils.lerp(this.jumpFrom.z, this.jumpLand.z, u);
+      this.pos.y = THREE.MathUtils.lerp(this.jumpFrom.y, 0, u) + Math.sin(u * Math.PI) * 0.28;
+      this.walkPhase += dt * 6;
+      if (u >= 1) {
+        this.pos.y = 0;
+        this.finishTrick();
+      }
     },
 
     runChase: function (dt) {
@@ -2681,7 +3525,7 @@
         this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0, 6, dt);
         this.gait = 'walk';
         this.walkPhase += dt * 8;
-        if (this.stepToward(SPOTS.nip, 1.15, dt)) {
+        if (this.stepToward(this.trickTarget, 1.15, dt)) {
           this.nipPhase = 1;
           this.stateTime = 0;
         }
@@ -2704,9 +3548,9 @@
         this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0.75, 5, dt);
         this.lick = 1;
         this.poseMix.belly = THREE.MathUtils.damp(this.poseMix.belly, 0.2, 5, dt);
-        if (this.eatSound) this.eatSound.setLevel(true);
+        // Soft paper rustle — not the loud bowl-knock eat loop
+        if (this.nipSound && Math.random() < dt * 3.5) this.nipSound.setLevel(true);
         if (this.stateTime > 2.0) {
-          if (this.eatSound) this.eatSound.setLevel(false);
           this.nipPhase = 3;
           this.stateTime = 0;
           this.zoomNext = 0.25;
@@ -2775,8 +3619,8 @@
     },
 
     runCarpetManner: function (dt, t, name) {
-      const dest = SPOTS.rug;
-      if (Math.hypot(this.pos.x - dest.x, this.pos.z - dest.z) > 0.35) {
+      const dest = this.trickTarget.lengthSq && this.trickTarget.lengthSq() > 0.01 ? this.trickTarget : SPOTS.rug;
+      if (Math.hypot(this.pos.x - dest.x, this.pos.z - dest.z) > 0.28) {
         this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0, 6, dt);
         this.gait = 'walk';
         this.walkPhase += dt * 7;
@@ -2871,16 +3715,215 @@
       }
     },
 
+    runBuddyPlay: function (dt, t, name) {
+      const buddy = this._buddy || this.getBuddy();
+      if (!buddy || !buddy.pos) {
+        this.finishTrick();
+        return;
+      }
+      const other = buddy.pos;
+      const dist = this.pos.distanceTo(other);
+      const toward = TMP_V1.copy(other).sub(this.pos);
+      toward.y = 0;
+      if (toward.lengthSq() < 1e-6) toward.set(1, 0, 0);
+      toward.normalize();
+
+      if (name === 'flee') {
+        this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0, 8, dt);
+        this.gait = 'trot';
+        this.walkSpeed = 1.7;
+        this.walkPhase += dt * 12;
+        TMP_V2.copy(this.pos).addScaledVector(toward, -0.9);
+        TMP_V2.x = THREE.MathUtils.clamp(TMP_V2.x + Math.sin(t * 4) * 0.2, -3.2, 3.2);
+        TMP_V2.z = THREE.MathUtils.clamp(TMP_V2.z, -3.1, 2.8);
+        TMP_V2.y = 0;
+        this.stepToward(TMP_V2, this.walkSpeed, dt);
+        if (this.stateTime > 3.2 || dist > 1.8) this.finishTrick();
+        return;
+      }
+
+      if (name === 'chasebuddy') {
+        this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0, 8, dt);
+        this.gait = 'trot';
+        this.walkSpeed = 1.55;
+        this.walkPhase += dt * 11;
+        TMP_V2.copy(other).addScaledVector(toward, -0.35);
+        TMP_V2.y = 0;
+        this.stepToward(TMP_V2, this.walkSpeed, dt);
+        if (dist < 0.38) {
+          this.trick = 'wrestle';
+          buddy.trick = 'wrestle';
+          buddy._buddy = this;
+          buddy._playRole = 'react';
+          buddy.setState('trick');
+          this.stateTime = 0;
+        } else if (this.stateTime > 4.2) this.finishTrick();
+        return;
+      }
+
+      if (name === 'fight') {
+        this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0.2, 6, dt);
+        this.gait = 'trot';
+        this.walkPhase += dt * 12;
+        this.poseMix.crouch = THREE.MathUtils.damp(this.poseMix.crouch || 0, 0.55, 6, dt);
+        this.pawPlay = 0.85 + Math.sin(t * 18) * 0.2;
+        this.tailFlap = 0.95;
+        this.yaw = Math.atan2(other.x - this.pos.x, other.z - this.pos.z);
+        if (dist > 0.28) this.stepToward(other, 1.35, dt);
+        else {
+          TMP_V2.copy(other).addScaledVector(toward, -0.08);
+          TMP_V2.y = 0;
+          this.stepToward(TMP_V2, 0.4, dt);
+          if (!this._growled && this.stateTime > 0.25) {
+            this._growled = true;
+            if (this.growl) this.growl.play();
+            if (buddy.growl) buddy.growl.play();
+          }
+        }
+        if (this.stateTime > 2.8) {
+          this.poseMix.crouch = 0;
+          this.pawPlay = 0;
+          this.tailFlap = 0;
+          this._growled = false;
+          this.finishTrick();
+        }
+        return;
+      }
+
+      if (name === 'wrestle') {
+        this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0.15, 6, dt);
+        this.poseMix.roll = THREE.MathUtils.damp(this.poseMix.roll, 0.7, 5, dt);
+        this.poseMix.flop = THREE.MathUtils.damp(this.poseMix.flop, 0.45, 5, dt);
+        this.pawPlay = 0.6 + Math.sin(t * 14) * 0.35;
+        this.gait = 'walk';
+        this.walkPhase += dt * 8;
+        TMP_V2.copy(other).addScaledVector(toward, -0.12);
+        TMP_V2.y = 0;
+        this.stepToward(TMP_V2, 0.55, dt);
+        this.yaw = Math.atan2(other.x - this.pos.x, other.z - this.pos.z);
+        if (this.stateTime > 2.4) {
+          this.poseMix.roll = 0;
+          this.poseMix.flop = 0;
+          this.finishTrick();
+        }
+        return;
+      }
+
+      if (name === 'starebuddy') {
+        this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0.92, 5, dt);
+        this.yaw = Math.atan2(other.x - this.pos.x, other.z - this.pos.z);
+        this.tailFlap = 0.4 + Math.sin(t * 3) * 0.2;
+        if (dist > 0.55) this.stepToward(other, 0.55, dt);
+        if (this.stateTime > 3.5) this.finishTrick();
+        return;
+      }
+
+      if (name === 'groombuddy') {
+        if (dist > 0.38) {
+          this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0.2, 5, dt);
+          this.gait = 'walk';
+          this.walkSpeed = 0.7;
+          this.walkPhase += dt * 6.5;
+          TMP_V2.copy(other).addScaledVector(toward, -0.35);
+          TMP_V2.y = 0;
+          this.stepToward(TMP_V2, this.walkSpeed, dt);
+        } else {
+          this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0.75, 5, dt);
+          this.poseMix.groom = THREE.MathUtils.damp(this.poseMix.groom, 0.85, 5, dt);
+          this.lick = 1;
+          this.yaw = Math.atan2(other.x - this.pos.x, other.z - this.pos.z);
+        }
+        if (this.stateTime > 3.8) {
+          this.poseMix.groom = 0;
+          this.finishTrick();
+        }
+        return;
+      }
+
+      if (name === 'batbuddy') {
+        this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0.55, 5, dt);
+        this.pawPlay = 0.75 + Math.sin(t * 16) * 0.25;
+        this.yaw = Math.atan2(other.x - this.pos.x, other.z - this.pos.z);
+        if (dist > 0.28) {
+          this.gait = 'walk';
+          this.walkPhase += dt * 7;
+          this.stepToward(other, 0.85, dt);
+        }
+        if (this.stateTime > 2.8) this.finishTrick();
+      }
+    },
+
+    runCushionNap: function (dt, t) {
+      const dest = this.trickTarget;
+      const horiz = Math.hypot(dest.x - this.pos.x, dest.z - this.pos.z);
+      if (!this._onCushion) {
+        this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0, 6, dt);
+        this.gait = 'walk';
+        this.walkPhase += dt * 7;
+        if (horiz > 0.18 || this.pos.y < 0.15) {
+          TMP_V1.set(dest.x, 0, dest.z);
+          this.stepToward(TMP_V1, 0.85, dt);
+          if (horiz <= 0.18 && this.pos.y < 0.15) {
+            this.jumpFrom.copy(this.pos);
+            this.jumpLand.copy(dest);
+            this.jumpLand.y = dest.y + this.seatLift * 0.3;
+            this._climbHop = true;
+            this._hopT = 0;
+            this._onCushion = 'hop';
+          }
+          return;
+        }
+      }
+      if (this._onCushion === 'hop' || this._climbHop) {
+        if (this.stepToward3D(this.jumpLand || dest, 0.9, dt)) {
+          this._onCushion = true;
+          this._climbHop = false;
+          this.pos.y = dest.y + this.seatLift * 0.3;
+        }
+        return;
+      }
+      this.pos.x = THREE.MathUtils.damp(this.pos.x, dest.x, 4, dt);
+      this.pos.z = THREE.MathUtils.damp(this.pos.z, dest.z, 4, dt);
+      this.pos.y = dest.y + this.seatLift * 0.3;
+      this.sitBlend = THREE.MathUtils.damp(this.sitBlend, 0.95, 4, dt);
+      this.poseMix.sleep = THREE.MathUtils.damp(this.poseMix.sleep || 0, 1, 3, dt);
+      this.poseMix.loaf = THREE.MathUtils.damp(this.poseMix.loaf || 0, 0.65, 3, dt);
+      this.tailFlap = 0.35 + Math.sin(t * 2.2) * 0.25;
+      this.yaw = THREE.MathUtils.damp(this.yaw, dest.x < 0 ? 0.55 : -0.55, 2, dt);
+      this._napping = true;
+      if (this.stateTime > 10) {
+        this.poseMix.sleep = 0;
+        this.poseMix.loaf = 0;
+        this.tailFlap = 0;
+        this._napping = false;
+        this._onCushion = false;
+        this.jumpFrom.copy(this.pos);
+        this.jumpLand.set(this.pos.x * 0.85, 0, this.pos.z - 0.4);
+        this.walkTarget.copy(this.jumpLand);
+        this.calledToLap = false;
+        this.trick = '';
+        this.setState('jumpdown');
+      }
+    },
+
     finishTrick: function () {
+      this._climbHop = false;
+      if (this.el.sceneEl._mouseHunter === this) this.el.sceneEl._mouseHunter = null;
       this._pounceMouse = false;
       this._wandPhase = '';
       this._wandGrab = 0;
       this.pawPlay = 0;
       this.lookUp = 0;
       this.tailFlap = 0;
+      this._buddy = null;
+      this._playRole = '';
+      this._napping = false;
+      this._onCushion = false;
+      this._growled = false;
+      if (this.poseMix) this.poseMix.sleep = 0;
       if (this.eatSound) this.eatSound.setLevel(false);
       this.trick = '';
-      this.pos.y = (!this.leftLap && this.pos.distanceTo(this.lapPos) < 0.35) ? this.lapPos.y : 0;
+      this.pos.y = (!this.leftLap && this.pos.distanceTo(this.lapPos) < 0.28 && this.pos.y > 0.35) ? this.lapPos.y : 0;
       if (this.leftLap) {
         if (Math.random() < 0.4) this.setState('approach');
         else if (Math.random() < 0.5) this.setState('wander');
@@ -2968,9 +4011,14 @@
       const p = this.poseMix;
       const bob = walk * Math.abs(Math.sin(this.walkPhase * 2)) * (this.gait === 'trot' ? 0.016 : 0.01);
       const sway = walk * Math.sin(this.walkPhase) * (this.gait === 'trot' ? 0.07 : 0.05);
-      const onFloor = this.pos.y < 0.25;
-      const sitDrop = onFloor ? sit * 0.028 + p.loaf * 0.008 : sit * 0.012;
-      this.body.position.set(0, 0.072 + bob - sitDrop - p.stretch * 0.02 - p.crouch * 0.03, 0);
+      const onFloor = this.pos.y < 0.22;
+      // Floor sits must drop the body or tucked legs look like floating
+      const sitDrop = onFloor
+        ? sit * (this.isTuxedo ? 0.095 : 0.052) + p.loaf * (this.isTuxedo ? 0.04 : 0.018)
+        : sit * 0.004;
+      // Oreo is tubbier — keep his root lower so paws meet the floor
+      const baseY = this.isTuxedo ? 0.012 : 0.032;
+      this.body.position.set(0, baseY + bob - sitDrop - p.stretch * 0.02 - p.crouch * 0.03, 0);
       this.body.rotation.x = THREE.MathUtils.lerp(0.04, -0.35, sit) + p.stretch * 0.55 - p.loaf * 0.08 + p.crouch * 0.25;
       this.body.rotation.z = sway + p.flop * 1.15 + p.roll * 1.35 + p.belly * 1.62;
       this.body.rotation.y = (p.roll + p.belly) * 0.28;
@@ -3003,9 +4051,17 @@
       if (this.trick === 'fishwatch' || this.lookUp > 0.05) {
         headPitch -= 0.55 * Math.max(this.lookUp, this.trick === 'fishwatch' ? 0.7 : 0);
       }
-      if (this.chinTickle > 0.04) headPitch -= this.chinTickle * 0.78;
-      else if (this.headPush > 0.04) headPitch -= this.headPush * 0.16;
-      this.head.position.set(0, 0.1 + sit * 0.05 - p.loaf * 0.02 + this.chinTickle * 0.018, 0.13 - sit * 0.01 + p.stretch * 0.03 + this.chinTickle * 0.012);
+      if (this.chinTickle > 0.04) {
+        // Tip chin into the fingers (head back), don’t raise the whole skull
+        headPitch -= this.chinTickle * 0.95;
+      } else if (this.headPush > 0.04) {
+        headPitch -= this.headPush * 0.16;
+      }
+      this.head.position.set(
+        0,
+        0.1 + sit * 0.05 - p.loaf * 0.02 - this.chinTickle * 0.006,
+        0.13 - sit * 0.01 + p.stretch * 0.03 + this.chinTickle * 0.02
+      );
       const tilt = this.trick === 'tilt' ? Math.sin(Math.min(1, this.stateTime) * Math.PI) * 0.45 : 0;
       this.head.rotation.set(headPitch, this.faceLook(t) + (this.trick === 'stare' ? 0.35 : 0), p.groom * 0.25 + tilt);
 
@@ -3028,11 +4084,15 @@
           swing = THREE.MathUtils.lerp(-0.38, 0.42, u);
           lift = Math.sin(u * Math.PI) * (trot ? 0.038 : 0.03);
         }
-        let rotX = THREE.MathUtils.lerp(swing * walk, front ? -0.15 : 1.15, sit);
-        let y = THREE.MathUtils.lerp(leg.userData.restY + lift * walk, front ? 0.03 : 0.05, sit);
+        let rotX = THREE.MathUtils.lerp(swing * walk, front ? 0.25 : 0.95, sit);
+        let y = THREE.MathUtils.lerp(leg.userData.restY + lift * walk, front ? -0.012 : -0.004, sit);
         if (p.loaf) {
-          rotX = THREE.MathUtils.lerp(rotX, front ? 0.9 : 1.35, p.loaf);
-          y += p.loaf * 0.01;
+          rotX = THREE.MathUtils.lerp(rotX, front ? 0.55 : 1.05, p.loaf);
+          // keep paws down on the floor when loafing
+          y = THREE.MathUtils.lerp(y, front ? -0.016 : -0.008, p.loaf);
+        }
+        if (onFloor && sit > 0.35) {
+          y -= sit * (this.isTuxedo ? 0.012 : 0.008);
         }
         if (p.stretch) rotX = THREE.MathUtils.lerp(rotX, front ? -1.15 : 0.85, p.stretch);
         if (p.crouch) rotX = THREE.MathUtils.lerp(rotX, front ? 0.7 : 0.9, p.crouch);
@@ -3107,7 +4167,9 @@
       this.purr.setLevel(purr);
 
       const breathe = 1 + Math.sin(t * (name === 'sleep' ? 1.1 : 2.2)) * 0.03;
-      this.chest.scale.set(0.075 * breathe, 0.065 * (1 + Math.sin(t * 2.2) * 0.04), 0.07 * breathe);
+      const breathY = 1 + Math.sin(t * 2.2) * 0.04;
+      if (this.isTuxedo) this.chest.scale.set(0.095 * breathe, 0.082 * breathY, 0.09 * breathe);
+      else this.chest.scale.set(0.075 * breathe, 0.065 * breathY, 0.07 * breathe);
 
       this.head.rotation.z += this.lean * 0.05;
       this.body.rotation.z += this.lean * 0.04;
@@ -3122,19 +4184,34 @@
       this.doubleBlink -= dt;
       if (this.nextBlink < 0) {
         this.blink = 1;
-        if (Math.random() < (this.petting ? 0.7 : 0.4)) this.doubleBlink = this.petting ? 0.28 : 0.16;
+        // Cats do blink — quick nictitation, plus occasional slow blink
+        const slow = Math.random() < 0.18;
+        this.blinkHold = slow ? (0.55 + Math.random() * 0.55) : (0.07 + Math.random() * 0.05);
+        if (!slow && Math.random() < (this.petting ? 0.75 : 0.45)) {
+          this.doubleBlink = this.petting ? 0.28 : 0.16;
+        }
         this.nextBlink = name === 'sleep'
-          ? 0.25
-          : (this.petting || name === 'slowblink' || name === 'eyecontact' ? 0.8 : 2.1) + Math.random() * (this.petting ? 1.4 : 2.6);
+          ? 0.35
+          : (this.petting || name === 'slowblink' || name === 'eyecontact' ? 1.1 : 2.4) + Math.random() * (this.petting ? 1.6 : 3.2);
       }
-      if (this.doubleBlink < 0 && this.doubleBlink > -0.05) this.blink = 1;
-      this.blink = Math.max(0, this.blink - dt * (this.petting || this.chinTickle > 0.3 ? 3.1 : 6.2));
+      if (this.doubleBlink < 0 && this.doubleBlink > -0.05) {
+        this.blink = 1;
+        this.blinkHold = 0.06;
+      }
+      if (this.blinkHold > 0) {
+        this.blinkHold -= dt;
+        this.blink = 1;
+      } else {
+        this.blink = Math.max(0, this.blink - dt * (this.petting || this.chinTickle > 0.3 ? 4.2 : 5.5));
+      }
       const squint = (this.petting || this.strokeHold > 0.35) ? 0.1 + this.happiness * 0.1 + this.chinTickle * 0.12 : 0;
-      const closed = name === 'sleep' ? 1 : (name === 'slowblink' ? Math.max(this.blink, 0.7) : Math.max(this.blink, squint));
+      const closed = name === 'sleep' ? 1 : (name === 'slowblink' ? Math.max(this.blink, 0.75) : Math.max(this.blink, squint));
       this.lids.forEach(function (l) {
         const s = l.userData.lidScale;
-        l.scale.set(s.x, THREE.MathUtils.lerp(0.004, s.y, closed), s.z);
-        l.position.y = THREE.MathUtils.lerp(l.userData.lidY || 0.011, 0.001, closed);
+        const openY = l.userData.openY || 0.004;
+        l.scale.set(s.x, THREE.MathUtils.lerp(openY, s.y, closed), s.z);
+        l.position.y = THREE.MathUtils.lerp(l.userData.lidY || 0.012, 0.0, closed);
+        l.position.z = THREE.MathUtils.lerp(0.006, 0.01, closed);
       });
       const dayEl = document.querySelector('[day-cycle]');
       const bright = dayEl && dayEl.components['day-cycle'] ? dayEl.components['day-cycle'].brightness : 0.9;
@@ -3147,14 +4224,17 @@
       this.nextLick -= dt;
       if (this.nextLick < 0 && name !== 'sleep') {
         this.lick = 1;
-        this.nextLick = (this.petting ? 2.2 : 4) + Math.random() * (this.petting ? 3.2 : 7);
+        // Rare longer blep — mostly quick lip-licks
+        this.blepHold = Math.random() < 0.12;
+        this.nextLick = (this.petting ? 12 : 22) + Math.random() * (this.petting ? 10 : 20);
       }
-      this.lick = Math.max(0, this.lick - dt * 2.4);
+      this.lick = Math.max(0, this.lick - dt * (this.blepHold ? 0.55 : 2.4));
+      if (this.lick < 0.05) this.blepHold = false;
       if (this.tongue) {
         const lick = this.lick;
-        this.tongue.visible = lick > 0.06;
-        this.tongue.position.set(0, -0.004 + Math.sin(lick * Math.PI) * 0.01, 0.056 + lick * 0.01);
-        this.tongue.scale.set(0.007, 0.0035 + lick * 0.004, 0.01 + lick * 0.008);
+        this.tongue.visible = lick > 0.05;
+        this.tongue.position.set(0, -0.01 - lick * 0.008, 0.05 + lick * 0.032);
+        this.tongue.scale.set(0.011 + lick * 0.004, 0.006 + lick * 0.012, 0.014 + lick * 0.028);
       }
 
       if (this.tailRoot) {
@@ -3182,27 +4262,64 @@
       return out;
     },
 
+    updateNameIntro: function (dt) {
+      if (this.nameTagDone) return;
+      if (!this.nameTag) {
+        this.nameTagDelay = (this.nameTagDelay == null ? 5 : this.nameTagDelay) - dt;
+        if (this.nameTagDelay > 0) return;
+        this.makeNameIntro();
+        if (!this.nameTag) return;
+      }
+      this.nameTagAge += dt;
+      const bob = Math.sin(this.nameTagAge * 7.5) * 0.028;
+      if (this.nameArrow) this.nameArrow.position.y = 0.01 + bob;
+      if (this.nameSprite) this.nameSprite.position.y = 0.1 + bob * 0.35;
+      let opacity = 1;
+      if (this.nameTagAge > 7.2) opacity = Math.max(0, 1 - (this.nameTagAge - 7.2) / 0.8);
+      if (this.nameSprite && this.nameSprite.material) this.nameSprite.material.opacity = opacity;
+      if (this.nameArrow && this.nameArrow.material) this.nameArrow.material.opacity = opacity;
+      if (this.nameTagAge > 8) {
+        this.root.remove(this.nameTag);
+        if (this.nameSprite && this.nameSprite.material.map) this.nameSprite.material.map.dispose();
+        if (this.nameSprite && this.nameSprite.material) this.nameSprite.material.dispose();
+        if (this.nameArrow && this.nameArrow.material) this.nameArrow.material.dispose();
+        if (this.nameArrow && this.nameArrow.geometry) this.nameArrow.geometry.dispose();
+        this.nameTag = null;
+        this.nameArrow = null;
+        this.nameSprite = null;
+        this.nameTagDone = true;
+      }
+    },
+
     updateHud: function () {
+      if (!this.data.primary) return;
       const mood = document.getElementById('mood');
       if (!mood) return;
+      const who = (this.traits && this.traits.label) || this.data.name || 'Cat';
+      const buddy = this.getBuddy && this.getBuddy();
+      // Flash Oreo's chaos in the HUD even when Mist is primary
+      if (buddy && buddy.state === 'trick' && (buddy.trick === 'zoom' || buddy.trick === 'wrestle' || buddy.trick === 'chasebuddy' || buddy.trick === 'fight') && Math.sin(performance.now() * 0.002) > 0.2) {
+        mood.textContent = (buddy.traits && buddy.traits.label ? buddy.traits.label : 'Oreo') + ': ' + (buddy.voiceLine ? buddy.voiceLine(buddy.mood === 'chaos' ? 'chaos' : 'play') : 'Chaos mode.');
+        return;
+      }
       if (this.state === 'trick' && this.trick === 'wand') {
         if (this._wandPhase === 'leap') mood.textContent = this._wandDidGrab ? 'GOT IT. Wait. No. Again.' : 'Jump! Murder mittens deployed.';
         else if (this._wandPhase === 'stalk') mood.textContent = 'Wiggle wiggle. Calculating the grab.';
         else mood.textContent = TRICK_LINES.wand;
       } else if (this.state === 'trick' && TRICK_LINES[this.trick]) mood.textContent = TRICK_LINES[this.trick];
-      else if (this.state === 'wander') mood.textContent = 'Wandering. Judging the architecture.';
-      else if (this.state === 'approach') mood.textContent = this.calledToLap ? 'You waved. Coming to sit on you.' : 'Coming over. This is a privilege.';
+      else if (this.state === 'wander') mood.textContent = this.voiceLine('wander');
+      else if (this.state === 'approach') mood.textContent = this.voiceLine('approach');
       else if (this.state === 'jump') mood.textContent = 'Jumping onto your lap';
       else if (this.state === 'jumpdown') mood.textContent = 'Down we go.';
       else if (this.state === 'walkto') mood.textContent = this.userWalk ? 'On my way. This better be worth it.' : 'Heading somewhere important.';
-      else if (this.state === 'idle') mood.textContent = 'Plotting. Click the floor if you must.';
+      else if (this.state === 'idle') mood.textContent = this.voiceLine('idle');
       else if (this.chinTickle > 0.3) mood.textContent = 'Chin up. Yes. Right there.';
       else if (this.bellyTickle > 0.25) mood.textContent = 'Belly tickles. The back feet are a warning.';
       else if (this.petting && this.strokeEnergy > 0.2) mood.textContent = 'Purring — keep stroking';
       else if (this.petting || this.strokeHold > 0.35) mood.textContent = 'Leaning into your hand. The engine is on.';
-      else if (this.state === 'sit' && this.mood === 'chaos') mood.textContent = 'On your lap… for now. Chaos loading.';
-      else if (this.state === 'sit' && this.mood === 'spicy') mood.textContent = 'Tolerating you. Do not push it.';
-      else mood.textContent = 'Sitting on your lap. Stroke her, or click the floor.';
+      else if (this.state === 'sit' && this.mood === 'chaos') mood.textContent = this.voiceLine('chaos');
+      else if (this.state === 'sit' && this.mood === 'spicy') mood.textContent = this.voiceLine('spicy');
+      else mood.textContent = this.petting ? this.voiceLine('sweet') : this.voiceLine('sit');
     }
   });
 
@@ -3213,25 +4330,33 @@
 
     init: function () {
       this.index = 0;
+      this.mode = 'room'; // room | cat
+      this.catIndex = 0;
       this.blend = 1;
       this.fromPos = new THREE.Vector3();
       this.toPos = new THREE.Vector3();
-      this.anchor = new THREE.Vector3();
       this.lookAt = new THREE.Vector3();
       this.camWorld = new THREE.Vector3();
+      this.fwd = new THREE.Vector3();
       this.views = [
         { name: 'Watching', position: {x: 0, y: 1.15, z: 0.38}, rotation: {x: -12, y: 0, z: 0} },
         { name: 'On your lap', position: {x: 0, y: 1.08, z: 0.32}, rotation: {x: -18, y: 0, z: 0} },
         { name: 'Face to face', position: {x: 0, y: 0.72, z: 0.12}, rotation: {x: -8, y: 0, z: 0} },
-        { name: 'Eye close-up', follow: 'head', offset: {x: 0.05, y: 0.03, z: 0.13}, look: {x: 0, y: 0.02, z: 0.05} },
-        { name: 'Whisker cam', follow: 'head', offset: {x: 0.11, y: 0.0, z: 0.08}, look: {x: 0.01, y: 0.004, z: 0.055} },
-        { name: 'Nose boop', follow: 'head', offset: {x: 0, y: 0.012, z: 0.11}, look: {x: 0, y: 0.002, z: 0.062} },
-        { name: 'Collar tag', follow: 'head', offset: {x: 0.09, y: -0.03, z: 0.09}, look: {x: 0.025, y: -0.01, z: 0.028} },
-        { name: 'Paw cam', follow: 'body', offset: {x: 0.16, y: -0.02, z: 0.2}, look: {x: 0.04, y: -0.05, z: 0.08} },
         { name: 'Three-quarter', position: {x: 0.55, y: 0.7, z: 0.35}, rotation: {x: -10, y: -28, z: 0} },
         { name: 'Sofa side', position: {x: 0.95, y: 0.68, z: -0.05}, rotation: {x: -8, y: -70, z: 0} },
         { name: 'Across the room', position: {x: 0.35, y: 1.25, z: 2.1}, rotation: {x: -8, y: 12, z: 0} },
-        { name: 'Bird\'s eye', position: {x: 0.2, y: 2.4, z: 0.6}, rotation: {x: -70, y: 10, z: 0} }
+        { name: "Bird's eye", position: {x: 0.2, y: 2.4, z: 0.6}, rotation: {x: -70, y: 10, z: 0} }
+      ];
+      // 9 = cat cinema: rear cams + first-person eye world views
+      this.catViews = [
+        { name: 'Mist · from behind', who: 'primary', style: 'rear' },
+        { name: 'Oreo · from behind', who: 'secondary', style: 'rear' },
+        { name: 'Mist · eye view', who: 'primary', style: 'eye' },
+        { name: 'Oreo · eye view', who: 'secondary', style: 'eye' },
+        { name: 'Mist · over shoulder', who: 'primary', style: 'shoulder' },
+        { name: 'Oreo · over shoulder', who: 'secondary', style: 'shoulder' },
+        { name: 'Mist · low follow', who: 'primary', style: 'low' },
+        { name: 'Oreo · low follow', who: 'secondary', style: 'low' }
       ];
       this.onKey = this.onKey.bind(this);
       window.addEventListener('keydown', this.onKey);
@@ -3243,11 +4368,48 @@
     },
 
     onKey: function (evt) {
-      if (evt.code !== 'Space' && evt.key !== ' ') return;
       if (evt.repeat || this.el.sceneEl.is('vr-mode')) return;
-      evt.preventDefault();
-      this.index = (this.index + 1) % this.views.length;
-      this.applyView(this.views[this.index], false);
+      if (evt.target && (evt.target.tagName === 'INPUT' || evt.target.tagName === 'TEXTAREA')) return;
+      if (evt.code === 'Space' || evt.key === ' ') {
+        evt.preventDefault();
+        this.mode = 'room';
+        this.index = (this.index + 1) % this.views.length;
+        this.applyView(this.views[this.index], false);
+        return;
+      }
+      if (evt.code === 'Digit9' || evt.key === '9') {
+        evt.preventDefault();
+        if (this.mode !== 'cat') {
+          this.mode = 'cat';
+          this.catIndex = 0;
+        } else {
+          this.catIndex = (this.catIndex + 1) % this.catViews.length;
+        }
+        this.setLabel(this.catViews[this.catIndex].name + '  ·  9 for next cat cam');
+        return;
+      }
+      if (evt.code === 'Digit3' || evt.key === '3') {
+        evt.preventDefault();
+        const bar = document.getElementById('keys-bar');
+        if (bar) bar.style.display = (bar.style.display === 'none') ? '' : 'none';
+        return;
+      }
+    },
+
+    setLabel: function (text) {
+      const label = document.getElementById('view-name');
+      if (label) label.textContent = 'View: ' + text;
+    },
+
+    getCatBody: function (who) {
+      const nodes = document.querySelectorAll('[sitting-cat]');
+      for (let i = 0; i < nodes.length; i++) {
+        const c = nodes[i].components['sitting-cat'];
+        if (!c) continue;
+        if (who === 'primary' && c.data.primary) return c;
+        if (who === 'secondary' && !c.data.primary) return c;
+      }
+      return nodes[0] && nodes[0].components['sitting-cat'];
     },
 
     applyView: function (view, instant) {
@@ -3255,44 +4417,100 @@
       if (!cam) return;
       this.fromPos.copy(cam.object3D.position);
       this.blend = instant ? 1 : 0;
-      if (!view.follow) {
-        const look = cam.components['look-controls'];
-        const pitch = THREE.MathUtils.degToRad(view.rotation.x);
-        const yaw = THREE.MathUtils.degToRad(view.rotation.y);
+      if (!view.follow && !view.style) {
         this.toPos.set(view.position.x, view.position.y, view.position.z);
-        if (look) {
-          look.pitchObject.rotation.x = pitch;
-          look.yawObject.rotation.y = yaw;
-        }
+        this.setCamRotation(cam, view.rotation.x, view.rotation.y);
         if (instant) cam.object3D.position.copy(this.toPos);
       }
-      const label = document.getElementById('view-name');
-      if (label) label.textContent = 'View: ' + view.name + '  ·  Space for next';
+      this.setLabel(view.name + '  ·  Space room · 9 cat cams');
     },
 
-    followView: function (view, cam) {
-      const cat = document.querySelector('#cat');
-      const body = cat && cat.components['sitting-cat'];
-      if (!body) return;
-      const head = view.follow === 'body' ? body.body : body.head;
-      head.updateWorldMatrix(true, false);
-      this.camWorld.copy(view.offset);
-      head.localToWorld(this.camWorld);
-      this.lookAt.copy(view.look);
-      head.localToWorld(this.lookAt);
-      cam.object3D.position.copy(this.camWorld);
+    setCamRotation: function (cam, pitchDeg, yawDeg) {
       const look = cam.components['look-controls'];
-      if (look) {
-        const dir = TMP_V1.copy(this.lookAt).sub(this.camWorld);
-        look.yawObject.rotation.y = Math.atan2(-dir.x, -dir.z);
-        look.pitchObject.rotation.x = Math.atan2(dir.y, Math.hypot(dir.x, dir.z));
+      const pitch = THREE.MathUtils.degToRad(pitchDeg);
+      const yaw = THREE.MathUtils.degToRad(yawDeg);
+      if (look && look.pitchObject && look.yawObject) {
+        look.pitchObject.rotation.x = pitch;
+        look.yawObject.rotation.y = yaw;
+      } else {
+        cam.object3D.rotation.set(pitch, yaw, 0);
       }
+    },
+
+    lookFromTo: function (cam, from, to) {
+      const dir = TMP_V1.copy(to).sub(from);
+      if (dir.lengthSq() < 1e-8) return;
+      const yaw = Math.atan2(-dir.x, -dir.z);
+      const pitch = Math.atan2(dir.y, Math.hypot(dir.x, dir.z));
+      const look = cam.components['look-controls'];
+      if (look && look.pitchObject && look.yawObject) {
+        look.yawObject.rotation.y = yaw;
+        look.pitchObject.rotation.x = pitch;
+      } else {
+        cam.object3D.rotation.set(pitch, yaw, 0);
+      }
+    },
+
+    followCatView: function (view, cam) {
+      const body = this.getCatBody(view.who);
+      if (!body || !body.head || !body.body) return;
+      body.head.updateWorldMatrix(true, false);
+      body.body.updateWorldMatrix(true, false);
+      body.head.getWorldPosition(this.lookAt);
+      // A-Frame cats face along local +Z; world forward from yaw
+      const yaw = (body.yaw != null) ? body.yaw : body.el.object3D.rotation.y;
+      this.fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
+      if (this.fwd.lengthSq() < 1e-6) this.fwd.set(0, 0, 1);
+      else this.fwd.normalize();
+
+      const style = view.style;
+      if (style === 'eye') {
+        // First-person: sit in the cat's eyes, look into their world
+        this.camWorld.copy(this.lookAt);
+        this.camWorld.y += 0.02;
+        this.camWorld.addScaledVector(this.fwd, 0.06);
+        cam.object3D.position.copy(this.camWorld);
+        const target = TMP_V2.copy(this.camWorld).addScaledVector(this.fwd, 1.4);
+        target.y += 0.05;
+        this.lookFromTo(cam, this.camWorld, target);
+        return;
+      }
+      if (style === 'rear') {
+        this.camWorld.copy(this.lookAt);
+        this.camWorld.y += 0.12;
+        this.camWorld.addScaledVector(this.fwd, -0.55);
+        cam.object3D.position.copy(this.camWorld);
+        this.lookFromTo(cam, this.camWorld, this.lookAt);
+        return;
+      }
+      if (style === 'shoulder') {
+        this.camWorld.copy(this.lookAt);
+        this.camWorld.y += 0.1;
+        this.camWorld.addScaledVector(this.fwd, -0.28);
+        // sidestep
+        TMP_V3.set(-this.fwd.z, 0, this.fwd.x).normalize();
+        this.camWorld.addScaledVector(TMP_V3, 0.22);
+        cam.object3D.position.copy(this.camWorld);
+        const target = TMP_V2.copy(this.lookAt).addScaledVector(this.fwd, 0.8);
+        this.lookFromTo(cam, this.camWorld, target);
+        return;
+      }
+      // low follow
+      this.camWorld.copy(this.lookAt);
+      this.camWorld.y -= 0.02;
+      this.camWorld.addScaledVector(this.fwd, -0.4);
+      cam.object3D.position.copy(this.camWorld);
+      this.lookFromTo(cam, this.camWorld, this.lookAt);
     },
 
     tick: function (time, delta) {
       if (this.el.sceneEl.is('vr-mode')) return;
       const cam = this.data.camera;
       if (!cam) return;
+      if (this.mode === 'cat') {
+        this.followCatView(this.catViews[this.catIndex], cam);
+        return;
+      }
       const view = this.views[this.index];
       if (view.follow) {
         this.followView(view, cam);
@@ -3302,6 +4520,19 @@
       this.blend = Math.min(1, this.blend + (delta / 1000) * 1.8);
       const t = 1 - Math.pow(1 - this.blend, 3);
       cam.object3D.position.lerpVectors(this.fromPos, this.toPos, t);
+    },
+
+    followView: function (view, cam) {
+      const body = this.getCatBody('primary');
+      if (!body) return;
+      const head = view.follow === 'body' ? body.body : body.head;
+      head.updateWorldMatrix(true, false);
+      this.camWorld.copy(view.offset);
+      head.localToWorld(this.camWorld);
+      this.lookAt.copy(view.look);
+      head.localToWorld(this.lookAt);
+      cam.object3D.position.copy(this.camWorld);
+      this.lookFromTo(cam, this.camWorld, this.lookAt);
     }
   });
 
@@ -3317,20 +4548,64 @@
       this.mousePetting = false;
       this.mouseHit = false;
       this.mousePoint = new THREE.Vector3();
+      this.keyPetting = false;
+      this.keyChin = false;
+      this.keyPoint = new THREE.Vector3();
       this.raycaster = new THREE.Raycaster();
       this.pointer = new THREE.Vector2();
       this.onDown = this.onPointer.bind(this, true);
       this.onUp = this.onPointer.bind(this, false);
       this.onMove = this.onMove.bind(this);
+      this.onKeyDown = this.onKeyDown.bind(this);
+      this.onKeyUp = this.onKeyUp.bind(this);
       window.addEventListener('pointerdown', this.onDown);
       window.addEventListener('pointerup', this.onUp);
       window.addEventListener('pointermove', this.onMove);
+      window.addEventListener('keydown', this.onKeyDown);
+      window.addEventListener('keyup', this.onKeyUp);
     },
 
     remove: function () {
       window.removeEventListener('pointerdown', this.onDown);
       window.removeEventListener('pointerup', this.onUp);
       window.removeEventListener('pointermove', this.onMove);
+      window.removeEventListener('keydown', this.onKeyDown);
+      window.removeEventListener('keyup', this.onKeyUp);
+    },
+
+    onKeyDown: function (evt) {
+      if (evt.repeat || evt.metaKey || evt.ctrlKey || evt.altKey) return;
+      if (evt.target && (evt.target.tagName === 'INPUT' || evt.target.tagName === 'TEXTAREA')) return;
+      // G = stroke with visible hand
+      if (evt.code === 'KeyG' || evt.key === 'g' || evt.key === 'G') {
+        this.keyPetting = true;
+        return;
+      }
+      // 8 = chin tickle
+      if (evt.code === 'Digit8' || evt.key === '8') {
+        this.keyChin = true;
+        return;
+      }
+    },
+
+    onKeyUp: function (evt) {
+      if (evt.code === 'KeyG' || evt.key === 'g' || evt.key === 'G') this.keyPetting = false;
+      if (evt.code === 'Digit8' || evt.key === '8') this.keyChin = false;
+    },
+
+    nearestForKeyPet: function () {
+      const cam = this.el.sceneEl.camera;
+      if (!cam) return true;
+      cam.getWorldPosition(TMP_V1);
+      this.el.object3D.getWorldPosition(TMP_V2);
+      let best = TMP_V1.distanceToSquared(TMP_V2);
+      const cats = document.querySelectorAll('[sitting-cat]');
+      for (let i = 0; i < cats.length; i++) {
+        if (cats[i] === this.el) continue;
+        cats[i].object3D.getWorldPosition(TMP_V3);
+        if (TMP_V1.distanceToSquared(TMP_V3) + 0.01 < best) return false;
+      }
+      return true;
     },
 
     onPointer: function (down, evt) {
@@ -3382,6 +4657,13 @@
         closest = 0;
         point = this.mousePoint;
       }
+      const keyActive = (this.keyPetting || this.keyChin) && !this.el.sceneEl.is('vr-mode') && this.nearestForKeyPet();
+      let forceZone = '';
+      if (keyActive) {
+        forceZone = this.sampleKeyStroke(this.keyPoint, !!this.keyChin);
+        closest = 0;
+        point = this.keyPoint;
+      }
       const active = closest < this.data.radius && point;
       let stroke = 0;
       if (active) {
@@ -3391,7 +4673,110 @@
       } else {
         this.hasLast = false;
       }
-      this.el.emit('cat-pet', { active: !!active, point: point || this.lastPoint, stroke: stroke }, false);
+      this.el.emit('cat-pet', {
+        active: !!active,
+        point: point || this.lastPoint,
+        stroke: stroke,
+        forceZone: forceZone
+      }, false);
+      this.updateStrokeHand(!!(keyActive && point), point, !!this.keyChin);
+    },
+
+    // Walk the hand from crown → shoulders → back (or under-chin for 8)
+    sampleKeyStroke: function (out, chin) {
+      const cat = this.el.components['sitting-cat'];
+      const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001;
+      if (!cat || !cat.head || !cat.body) {
+        this.el.object3D.getWorldPosition(out);
+        out.y += chin ? 0.16 : 0.18;
+        out.z += chin ? 0.08 : 0;
+        return chin ? 'chin' : 'back';
+      }
+      cat.head.updateWorldMatrix(true, false);
+      cat.body.updateWorldMatrix(true, false);
+
+      if (chin) {
+        // Deep under the jaw / throat (local head space)
+        TMP_V1.set(Math.sin(t * 10) * 0.016, -0.055, 0.052);
+        cat.head.localToWorld(TMP_V1);
+        out.copy(TMP_V1);
+        out.y += Math.sin(t * 12) * 0.005;
+        return 'chin';
+      }
+
+      // Crown of head
+      TMP_V1.set(Math.sin(t * 4.2) * 0.012, 0.06, 0.01);
+      cat.head.localToWorld(TMP_V1);
+      // Shoulders / upper back
+      TMP_V2.set(Math.sin(t * 3.8) * 0.01, 0.11, 0.05);
+      cat.body.localToWorld(TMP_V2);
+      // Mid / lower back toward haunches
+      TMP_V3.set(Math.sin(t * 3.4) * 0.012, 0.1, -0.085);
+      cat.body.localToWorld(TMP_V3);
+
+      // Quick head → body → back stroke, then reverse
+      const cycle = (Math.sin(t * 3.4) * 0.5 + 0.5); // 0..1
+      let zone = 'head';
+      if (cycle < 0.34) {
+        out.lerpVectors(TMP_V1, TMP_V2, cycle / 0.34);
+        zone = 'head';
+      } else {
+        out.lerpVectors(TMP_V2, TMP_V3, (cycle - 0.34) / 0.66);
+        zone = 'back';
+      }
+      // Lift slightly above fur so the hand sits on top
+      out.y += 0.035 + Math.sin(t * 5.5) * 0.008;
+      return zone;
+    },
+
+    ensureStrokeHand: function () {
+      const scene = this.el.sceneEl;
+      if (scene._strokeHand && scene._strokeHand.parent) return scene._strokeHand;
+      const hand = createStrokeHand();
+      scene.object3D.add(hand);
+      scene._strokeHand = hand;
+      return hand;
+    },
+
+    updateStrokeHand: function (show, point, chin) {
+      const hand = this.ensureStrokeHand();
+      if (!show) {
+        if (!this.keyPetting && !this.keyChin) hand.visible = false;
+        return;
+      }
+      hand.visible = true;
+      const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001;
+      hand.position.copy(point);
+      // Chin: keep the palm under the jaw. Stroke: rest on top of the fur.
+      hand.position.y += chin ? -0.02 : 0.045;
+      hand.scale.setScalar(chin ? 0.9 : 1.15);
+
+      const cam = this.el.sceneEl.camera;
+      if (cam) {
+        cam.getWorldPosition(TMP_V1);
+        TMP_V2.copy(hand.position).sub(TMP_V1);
+        TMP_V2.y = 0;
+        if (TMP_V2.lengthSq() < 1e-6) TMP_V2.set(0, 0, 1);
+        else TMP_V2.normalize();
+        const yaw = Math.atan2(TMP_V2.x, TMP_V2.z);
+        if (chin) {
+          // Fingers point UP into the chin from below (neg X), palm under jaw
+          hand.rotation.set(-1.05 + Math.sin(t * 9) * 0.08, yaw, Math.sin(t * 8) * 0.2);
+        } else {
+          hand.rotation.set(-1.15 + Math.sin(t * 5.5) * 0.08, yaw, Math.sin(t * 4.2) * 0.12);
+        }
+      } else {
+        hand.rotation.set(chin ? -1.0 : -1.1, 0, Math.sin(t * 4) * 0.1);
+      }
+
+      const fingers = hand.userData.fingers || [];
+      for (let i = 0; i < fingers.length; i++) {
+        // Chin: gentle curl into the fur under the jaw
+        fingers[i].rotation.x = (chin ? 0.2 : -0.15) + Math.sin(t * 9 + i * 0.7) * (chin ? 0.22 : 0.18);
+      }
+      if (hand.userData.thumb) {
+        hand.userData.thumb.rotation.x = (chin ? 0.15 : -0.1) + Math.sin(t * 6.2) * 0.12;
+      }
     }
   });
 
@@ -3410,6 +4795,98 @@
 
   function distanceToBox(point, box) {
     return TMP_V3.copy(point).clamp(box.min, box.max).distanceTo(point);
+  }
+
+  function createStrokeHand() {
+    const root = new THREE.Group();
+    root.name = 'strokeHand';
+    const skin = new THREE.MeshStandardMaterial({
+      color: 0xe8b896,
+      roughness: 0.72,
+      metalness: 0.02,
+      flatShading: true
+    });
+    const nail = new THREE.MeshStandardMaterial({
+      color: 0xf3d4c2,
+      roughness: 0.55,
+      metalness: 0.05,
+      flatShading: true
+    });
+
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.018, 0.085), skin);
+    palm.position.set(0, 0, 0.01);
+    root.add(palm);
+
+    // Fingers: index→pinky along +X, pointing +Z toward cat head-ish
+    const fingers = [];
+    const spans = [
+      { x: -0.028, len: 0.055, thick: 0.014 },
+      { x: -0.01, len: 0.062, thick: 0.015 },
+      { x: 0.01, len: 0.06, thick: 0.015 },
+      { x: 0.028, len: 0.05, thick: 0.013 }
+    ];
+    for (let i = 0; i < spans.length; i++) {
+      const s = spans[i];
+      const finger = new THREE.Group();
+      const bone = new THREE.Mesh(new THREE.BoxGeometry(s.thick, s.thick * 0.85, s.len), skin);
+      bone.position.z = s.len * 0.5;
+      finger.add(bone);
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(s.thick * 0.85, s.thick * 0.55, 0.012), nail);
+      tip.position.z = s.len + 0.004;
+      finger.add(tip);
+      finger.position.set(s.x, 0.002, 0.048);
+      root.add(finger);
+      fingers.push(finger);
+    }
+
+    const thumb = new THREE.Group();
+    const thumbBone = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.014, 0.042), skin);
+    thumbBone.position.z = 0.02;
+    thumb.add(thumbBone);
+    thumb.position.set(-0.048, 0.004, 0.01);
+    thumb.rotation.y = 0.55;
+    thumb.rotation.z = -0.35;
+    root.add(thumb);
+
+    root.scale.setScalar(1.15);
+    root.userData.fingers = fingers;
+    root.userData.thumb = thumb;
+
+    root.visible = false;
+    return root;
+  }
+
+  function createGrowl() {
+    return {
+      play: function () {
+        const ctx = AudioBus.unlock();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const filt = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc2.type = 'square';
+        osc.frequency.setValueAtTime(120, now);
+        osc.frequency.exponentialRampToValueAtTime(70, now + 0.35);
+        osc2.frequency.setValueAtTime(90, now);
+        osc2.frequency.exponentialRampToValueAtTime(55, now + 0.35);
+        filt.type = 'lowpass';
+        filt.frequency.value = 420;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.22, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+        osc.connect(filt);
+        osc2.connect(filt);
+        filt.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc2.start(now);
+        osc.stop(now + 0.48);
+        osc2.stop(now + 0.48);
+      }
+    };
   }
 
   function createMeow() {
@@ -3465,11 +4942,39 @@
     };
   }
 
+  function createNipRustle() {
+    return {
+      setLevel: function (on) {
+        if (!on) return;
+        const ctx = AudioBus.unlock();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.18), ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (data.length * 0.35));
+        const src = ctx.createBufferSource();
+        const filt = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        src.buffer = buf;
+        filt.type = 'bandpass';
+        filt.frequency.value = 900;
+        filt.Q.value = 0.7;
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+        src.connect(filt);
+        filt.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(now);
+      },
+      stop: function () {}
+    };
+  }
+
   function createEat() {
     const clip = new Audio('assets/audio/eat.wav?v=1');
     clip.preload = 'auto';
     clip.loop = true;
-    clip.volume = 0.35;
+    clip.volume = 0.12;
     let playing = false;
     return {
       setLevel: function (on) {
