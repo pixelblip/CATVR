@@ -6,7 +6,7 @@
     <title>Lap Cat</title>
     <link rel="icon" href="data:,">
     <script src="https://aframe.io/releases/1.7.1/aframe.min.js"></script>
-    <script src="js/cat.js?v=life24"></script>
+    <script src="js/cat.js?v=life25"></script>
     <style>
       html, body { margin: 0; height: 100%; background: #d8c4a8; overflow: hidden; }
       #hud {
@@ -225,12 +225,21 @@
                 material="color: #d4546a; roughness: 0.7"
                 shadow="cast: true"></a-sphere>
 
-      <a-entity id="food-bowl" cat-bowl="kind: food" position="-0.95 0 -2.25"></a-entity>
-      <a-entity id="water-bowl" cat-bowl="kind: water" position="-0.62 0 -2.25"></a-entity>
+      <a-box id="food-tray" position="-0.78 0.025 -2.25" width="0.72" height="0.03" depth="0.38"
+             material="color: #d8d2c4; roughness: 0.55; metalness: 0.05" shadow="cast: true; receive: true"></a-box>
+      <a-box position="-0.78 0.012 -2.25" width="0.74" height="0.01" depth="0.4"
+             material="color: #b8b2a4; roughness: 0.7"></a-box>
+      <a-entity id="food-bowl" cat-bowl="kind: food" position="-0.95 0.04 -2.25"></a-entity>
+      <a-entity id="water-bowl" cat-bowl="kind: water" position="-0.62 0.04 -2.25"></a-entity>
       <a-entity id="catnip-bag" catnip-bag position="1.15 0.02 -2.05"></a-entity>
       <a-entity id="wand-toy" wand-toy position="0.05 0 -0.95"></a-entity>
       <a-entity id="news-tv" news-tv="wall: true" position="0 1.58 -3.35"></a-entity>
       <a-box position="0 1.2 -3.36" width="1.15" height="0.06" depth="0.16" material="color: #6a4630; roughness: 0.7"></a-box>
+      <a-box id="fish-table" position="0 0.28 -2.95" width="0.72" height="0.56" depth="0.42"
+             material="color: #6e4a30; roughness: 0.78" shadow="cast: true; receive: true"></a-box>
+      <a-box position="0 0.57 -2.95" width="0.76" height="0.04" depth="0.46"
+             material="color: #8a5a38; roughness: 0.7" shadow="cast: true; receive: true"></a-box>
+      <a-entity id="goldfish-bowl" goldfish-bowl position="0 0.62 -2.95"></a-entity>
 
       <a-entity wall-art="kind: cat" position="-3.96 1.55 -0.35" rotation="0 90 0"></a-entity>
       <a-entity wall-art="kind: sun; w: 0.36; h: 0.48" position="-3.96 1.4 1.35" rotation="0 90 0"></a-entity>
